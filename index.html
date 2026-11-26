@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Furnace 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a confident engineering pitch, presented live to a jury
+   IDEA: the machine is the slide deck: one furnace line the camera flies through, stage by stage
+   PICTURE: full-bleed 3D model of the whole line, lit by its own molten gold
+   COLOUR and TYPE: forge graphite, molten gold, copper coil; Barlow Semi Condensed + Barlow
+   LAYOUT: 3D fills the screen, glass panel at left, stage strip at bottom; phones stack 3D over text */
+:root{color-scheme:dark;--bg:#0c0d10;--panel:rgba(15,17,21,.84);--ink:#eef0f3;--mute:#a5abb5;--line:rgba(255,255,255,.11);--gold:#f0b842;--molten:#ff7a1a;--copper:#c9733a;--cool:#6cc8ff;--ok:#5ad17a;--bad:#ff6a5c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+#view{position:fixed;inset:0}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;will-change:transform;transition:opacity .3s}
+.lab i{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px rgba(240,184,66,.22)}
+.lab span{position:absolute;left:12px;bottom:8px;white-space:nowrap;background:rgba(12,13,16,.86);border:1px solid rgba(240,184,66,.35);padding:4px 9px 5px;border-radius:6px;font-size:13px;line-height:1.25}
+.lab.l span{left:auto;right:12px}
+.lab.d span{bottom:auto;top:8px}
+.lab b{font-weight:600;display:block}
+.lab em{font-style:normal;color:var(--mute);display:block;font-size:13px}
+.lab.cool i{background:var(--cool);box-shadow:0 0 0 4px rgba(108,200,255,.22)}.lab.cool span{border-color:rgba(108,200,255,.4)}
+.lab.ok i{background:var(--ok)}.lab.ok span{border-color:rgba(90,209,122,.5)}
+.lab.mk{pointer-events:auto;cursor:pointer}
+.lab.mk i{width:26px;height:26px;margin:-13px;background:#ff6a5c;color:#16080a;font:700 13px/26px Barlow;text-align:center;font-style:normal;animation:pulse 1.8s infinite}
+.lab.mk.on i{background:var(--gold);animation:none;box-shadow:0 0 0 6px rgba(240,184,66,.35)}
+.lab.mk span{display:none}.lab.mk.on span{display:block;left:18px;bottom:10px}
+@keyframes pulse{50%{box-shadow:0 0 0 9px rgba(255,106,92,0)}0%{box-shadow:0 0 0 0 rgba(255,106,92,.55)}}
+.top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:12px max(2vw,14px);z-index:6;pointer-events:none;background:linear-gradient(#0c0d10ee,#0c0d1000)}
+.top>*{pointer-events:auto}
+.brand{display:flex;gap:10px;align-items:center;margin-right:auto}
+.brand svg{flex:none}
+.brand b{font:600 18px/1.1 'Barlow Semi Condensed',sans-serif;display:block}
+.brand small{color:var(--mute);font-size:13px;display:block}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;background:#15171cdd;padding:3px}
+.seg button{border:0;background:none;min-width:44px;height:38px;border-radius:999px;cursor:pointer;font-weight:600;font-size:14px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--gold);color:#1a1204}
+.ib{height:44px;min-width:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#15171cdd;cursor:pointer;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.ib:hover,.seg button:hover{color:var(--ink)}
+button:focus-visible,input:focus-visible,.lab.mk:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#prog{position:fixed;top:0;left:0;height:3px;background:var(--gold);z-index:7;transition:width .5s}
+#panel{position:fixed;left:max(2vw,14px);top:74px;bottom:92px;width:clamp(330px,31vw,440px);overflow:auto;background:var(--panel);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:22px 22px 26px;z-index:4;scrollbar-width:thin}
+#panel .k{margin:0 0 6px;color:var(--gold);font-size:14px;font-weight:600}
+#panel h1{font:700 clamp(30px,2.6vw,40px)/1.05 'Barlow Semi Condensed',sans-serif;margin:0 0 12px;text-wrap:balance}
+#panel h2{font:600 19px/1.2 'Barlow Semi Condensed',sans-serif;margin:20px 0 8px}
+#panel p{margin:0 0 12px;color:#d6d9de}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.facts div{background:#ffffff08;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.facts b{display:block;font:600 19px/1.15 'Barlow Semi Condensed',Barlow,sans-serif;color:var(--gold)}
+.facts span{font-size:13px;color:var(--mute)}
+ul.ls{margin:0 0 12px;padding:0;list-style:none}
+ul.ls li{padding:7px 0 7px 18px;border-top:1px solid var(--line);position:relative;font-size:15px}
+ul.ls li::before{content:"";position:absolute;left:2px;top:15px;width:7px;height:7px;border-radius:2px;background:var(--copper)}
+ul.ls li b{font-weight:600}
+.steps{list-style:none;margin:6px 0 12px;padding:0;counter-reset:s}
+.steps li{counter-increment:s;padding:9px 10px 9px 42px;border-radius:10px;position:relative;cursor:pointer;border:1px solid transparent;transition:background .3s,border-color .3s;font-size:15px}
+.steps li::before{content:counter(s);position:absolute;left:10px;top:9px;width:22px;height:22px;border-radius:50%;background:#ffffff14;text-align:center;font:600 13px/22px Barlow}
+.steps li.on{background:#f0b84214;border-color:rgba(240,184,66,.4)}
+.steps li.on::before{background:var(--gold);color:#1a1204}
+.steps li b{display:block;font-weight:600}
+.steps li span{color:var(--mute);font-size:14px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.flow span{font-size:13px;padding:5px 9px;border-radius:999px;background:#ffffff0d;border:1px solid var(--line)}
+.flow span.on{border-color:var(--gold);color:var(--gold)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:#ff6a5c22;color:var(--bad);margin-bottom:10px;transition:all .4s}
+.tag.ok{background:#5ad17a22;color:var(--ok)}
+.big{font:700 clamp(40px,4vw,54px)/1 'Barlow Semi Condensed',sans-serif;color:var(--molten);white-space:nowrap;margin:4px 0}
+.gauge{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#3a1408,#a8320c 45%,#ff7a1a 75%,#ffd15a);margin:30px 0 28px}
+.gauge i{position:absolute;top:-4px;width:3px;height:20px;background:#fff;border-radius:2px;transition:left .15s}
+.gauge u{position:absolute;top:16px;font-size:13px;color:var(--mute);text-decoration:none;transform:translateX(-50%);white-space:nowrap}
+.gauge u.up{top:-24px;color:var(--gold)}.gauge u.up::before{top:auto;bottom:-6px}
+.gauge u::before{content:"";position:absolute;left:50%;top:-6px;width:1px;height:5px;background:var(--mute)}
+.zone{display:grid;grid-template-columns:64px minmax(0,1fr);gap:2px 10px;padding:8px 10px;border-radius:10px;border:1px solid transparent;transition:all .3s}
+.zone b{font-weight:600;color:var(--mute)}
+.zone.on{background:#ff7a1a18;border-color:#ff7a1a66}.zone.on b{color:var(--molten)}
+.zone small{grid-column:2;color:var(--mute);font-size:13px}
+.meter{display:grid;grid-template-columns:110px minmax(0,1fr) 72px;gap:8px;align-items:center;font-size:14px;margin:7px 0}
+.meter div{height:9px;border-radius:5px;background:#ffffff12;overflow:hidden}
+.meter div i{display:block;height:100%;width:0;border-radius:5px;background:var(--gold);transition:width .25s}
+.meter output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.calc label{display:grid;grid-template-columns:14px minmax(0,1fr) 110px 18px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.calc label.on{background:#f0b84214}
+.calc input{width:100%;height:40px;border-radius:8px;border:1px solid var(--line);background:#0c0d10;padding:0 8px;font-size:16px;text-align:right}
+.sw{width:12px;height:12px;border-radius:3px}
+.cbar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:12px 0}
+.cbar i{display:block;height:100%;transition:width .3s}
+.res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+.res div{background:#ffffff08;border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mute)}
+.res b{display:block;font:600 20px/1.2 'Barlow Semi Condensed',Barlow,sans-serif;color:var(--ink);white-space:nowrap}
+.note{font-size:13px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 14px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;padding:6px 6px 6px 0;border-bottom:1px solid var(--line)}
+td{padding:7px 6px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{white-space:nowrap}
+tr.pick{cursor:pointer}tr.pick:hover td,tr.pick.on td{background:#f0b84212}
+tr.pick td:first-child{color:var(--bad);font-weight:600}
+.months{display:grid;gap:8px;margin:10px 0}
+.months button{text-align:left;border:1px solid var(--line);background:#ffffff06;border-radius:12px;padding:10px 12px;cursor:pointer;transition:all .3s}
+.months button.on{border-color:var(--gold);background:#f0b84214}
+.months b{display:block;font:600 17px/1.2 'Barlow Semi Condensed',Barlow,sans-serif}
+.months b small{color:var(--gold);font:600 13px Barlow;margin-right:6px}
+.months span{font-size:14px;color:var(--mute)}
+.two{display:grid;gap:8px;margin:8px 0}
+.two>div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;transition:all .4s}
+.two>div.on{border-color:var(--gold);background:#f0b84210}
+.file{display:flex;gap:10px;align-items:center;margin:10px 0}
+.file label{cursor:pointer;white-space:nowrap;flex:none}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.cta{background:var(--gold);color:#1a1204;border:0}
+#strip{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:12px max(2vw,14px) max(14px,env(safe-area-inset-bottom));z-index:5;background:linear-gradient(#0c0d1000,#0c0d10f2 45%)}
+#chips{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;flex:1;padding:2px}
+#chips::-webkit-scrollbar{display:none}
+#chips button{flex:none;scroll-snap-align:center;height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#15171cdd;cursor:pointer;font-size:14px;font-weight:500;color:var(--mute);white-space:nowrap}
+#chips button.p{border-color:rgba(201,115,58,.45)}
+#chips button[aria-current=true]{background:var(--gold);border-color:var(--gold);color:#1a1204;font-weight:600}
+body.nonotes #panel{display:none}
+#nogl{position:absolute;inset:0;display:none;place-items:center;text-align:center;color:var(--mute);padding:20px}
+@media(max-width:899px){
+ body{overflow:auto;overflow-x:clip}
+ #view{position:fixed;top:0;left:0;right:0;bottom:auto;height:56svh}
+ #panel{position:relative;top:auto;left:auto;bottom:auto;width:auto;margin:56svh 0 0;border-radius:18px 18px 0 0;border-width:1px 0 0;padding:20px max(4vw,16px) 120px;min-height:44svh;background:#121418;-webkit-backdrop-filter:none;backdrop-filter:none}
+ .brand small{display:none}
+ .lab span{font-size:13px;padding:3px 7px}.lab em{display:none}
+}
+@media(max-width:899px){#notes{display:none}}
+@media(max-width:520px){.brand div{display:none}.ib.fs{display:none}.calc label{grid-template-columns:14px minmax(0,1fr) 96px 18px}.meter{grid-template-columns:90px minmax(0,1fr) 64px}}
+@media(prefers-reduced-motion:reduce){.lab.mk i{animation:none}*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="prog"></div>
+<div id="view"><canvas id="c" aria-label="3D model of the smart furnace line"></canvas><div id="labels"></div><div id="nogl">This presentation needs WebGL to show the 3D model. The stage notes below still work.</div></div>
+<header class="top">
+ <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="8" fill="#1a1d22" stroke="#f0b842" stroke-opacity=".5"/><path d="M9 12h16l-2 13a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2z" fill="none" stroke="#c9733a" stroke-width="2"/><path d="M11.5 19h11l-.8 6H12.3z" fill="#ff7a1a"/><path d="M14 9c0-2 2-2 2-4M19 9c0-2 2-2 2-4" stroke="#f0b842" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><div><b>Smart Furnace &amp; Material Analysis</b><small>VK26-IITI-AHM-0363 · Vishwakarma Awards 2026–27</small></div></div>
+ <div class="seg" role="group" aria-label="Temperature unit"><button data-u="C">°C</button><button data-u="K">K</button><button data-u="F">°F</button></div>
+ <button class="ib" id="notes" aria-pressed="false">Hide notes</button>
+ <button class="ib" id="play" aria-label="Play presentation">Play</button>
+ <button class="ib fs" id="fs" aria-label="Full screen">Full screen</button>
+</header>
+<aside id="panel" aria-live="polite"></aside>
+<nav id="strip" aria-label="Stages">
+ <button class="ib" id="prev" aria-label="Previous stage">&larr;</button>
+ <div id="chips"></div>
+ <button class="ib" id="next" aria-label="Next stage">&rarr;</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), lerp=(a,b,t)=>a+(b-a)*t, sm=t=>t*t*(3-2*t);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* ---------- units & formatting ---------- */
+let unit='C';try{unit=localStorage.getItem('sf-unit')||'C'}catch(e){}
+const conv=c=>unit==='K'?c+273.15:unit==='F'?c*9/5+32:c;
+const num=(v,d=0)=>v.toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const us=()=>unit==='K'?' K':' °'+unit;
+const T=(c,d=0)=>num(conv(c),d)+us();
+const TR=(a,b,d=0)=>num(conv(a),d)+'–'+num(conv(b),d)+us();
+/* ---------- composition (stage 2 calculator; defaults reproduce the concept certificate) ---------- */
+const comp={au:91.849,cu:6.857,ag:1.243,ot:0.301};
+const GR=[[999,'24K'],[995,'24K'],[958,'23K'],[916,'22K'],[875,'21K'],[833,'20K'],[750,'18K'],[585,'14K']];
+function cs(){const tot=comp.au+comp.cu+comp.ag+comp.ot||1e-9,p=k=>comp[k]/tot*100,fin=Math.floor(p('au')*10+1e-6),g=(GR.find(x=>fin>=x[0])||[0,'Below 14K'])[1];return{tot,au:p('au'),cu:p('cu'),ag:p('ag'),ot:p('ot'),fin,g,kt:p('au')*24/100}}
+let logoImg=null,scaleTxt='0.000 g',bowlW=null;
+/* ---------- stage data ---------- */
+const HAZ=[['High-temperature furnace','Burns, fire, equipment damage','Thermal insulation, temperature monitoring, over-temperature cutoff',[0,2.6,1.05]],['Electrical hazards','Electric shock, short circuit, fire','Grounding, insulation, overcurrent protection, enclosed wiring',[6.7,1.5,-1.12]],['Vacuum system failure','Chamber damage, unsafe pressure','Pressure monitoring, rated chamber, controlled vacuum release',[1.15,1.15,-1.45]],['Argon gas leakage','Oxygen displacement, asphyxiation','Leak detection, ventilation, secure connections, oxygen monitoring',[-.85,1.9,-1.25]],['Molten metal handling','Burns, splashing, metal spills','Suitable crucibles, PPE, controlled pouring, restricted access',[2.25,1.05,.35]],['Induction heating','Electromagnetic exposure, overheating','Shielding, safety interlocks, exposure-limit compliance',[-.5,1.7,.85]],['Laser engraving','Eye injury, skin burns, fire','Enclosed workspace, interlocks, emergency stop, laser protection',[7.6,1.5,.5]],['Incorrect material analysis','Inaccurate results and certificates','Calibration, reference samples, validation, traceable records',[5.8,1.5,.1]],['Cooling system failure','Overheating, thermal damage','Cooling monitoring, fault alarms, automatic shutdown',[4,1.5,.55]],['Moving parts and feeders','Pinching, mechanical injury','Guards, emergency stop, safe maintenance procedures',[-4.4,2.75,.3]]];
+const RISK=[['Furnace overheating','Independent temperature sensor, over-temperature cutoff and emergency shutdown',[0,2.9,.6]],['Temperature sensor failure','Redundant sensor and fallback temperature monitoring',[.2,3.4,0]],['Induction heating failure','Modular power-control system and controlled shutdown',[-.45,1.5,.6]],['Vacuum pump failure','Pressure monitoring, fault alarms and safe shutdown',[1.15,1.15,-1.45]],['Argon gas leakage','Leak detection, ventilation and automatic gas isolation',[-.85,1.9,-1.25]],['Cooling system failure','Backup cooling provision, flow monitoring and heating cutoff',[4,1.5,.55]],['PCB or controller failure','Modular PCB design, spare controller and fault diagnostics',[6.45,1.4,-1.12]],['AI analysis inaccuracy','Reference-sample validation and manual verification',[5.8,1.5,.1]],['Laser engraving failure','Manual marking fallback and laser safety interlocks',[7.6,1.5,.5]],['Power supply failure','Overload protection, controlled shutdown and safe restart',[9.3,1.1,-1.2]],['Weighing scale error','Calibration, reference-weight checks and double entry on the HMI',[-5.2,1.3,2.55]],['Software or data loss','Backup records, local data storage and recovery procedures',[6.95,2.25,-1.12]]];
+const MATS=[['Ultra-high temperature ceramics (UHTC)',3000,3900,'Extreme heat resistance','Critical hot-zone protection'],['Advanced technical ceramics',1500,2000,'High mechanical and thermal strength','Inner chamber lining'],['Zirconia fibre insulation',null,1450,'Low thermal conductivity, high durability','High-temperature insulation zone'],['Ceramic fibre wool',1260,1450,'Lightweight, excellent thermal insulation','Primary furnace insulation layer'],['Polybenzimidazole (PBI)',343,398,'Excellent thermal stability, high mechanical strength','Outer protective cover'],['Borosilicate glass',null,500,'Thermal shock resistance','Observation window'],['Polyether ether ketone (PEEK)',null,260,'High strength and chemical resistance','Structural supports and mounting'],['PTFE (Teflon)',null,260,'Excellent electrical insulation','Cable insulation and electrical protection'],['Polyetherimide (PEI / Ultem)',null,170,'Good dimensional stability','Control panel housing']];
+const JOUR=[['Temperature configuration','Select °C, K or °F and set the preheating or gold-processing temperature'],['Operating mode','Choose laser engraving or thermal image processing'],['Material input','Type in the weights read from the standalone scale, select gold, copper or other elements, start AI-assisted composition estimation'],['Monitoring and engraving','Capture and monitor thermal images; upload the design over Wi‑Fi or USB / pendrive'],['Certification and output','Generate a material-composition certificate from the analysis workflow']];
+const MONTH=[['Month 1','Mechanical design & machining','Finalise design, detailed drawings, CNC machining of key parts, trial fit','Machined parts & assembled sub-frames'],['Month 2','PCB etching / assembly','PCB layout, etching, component assembly, continuity & power check','Functional PCB assembly'],['Month 3','Code integration','ESP32 / Arduino firmware, sensors & actuators, HMI, integration & debugging','Integrated system software'],['Month 4','Bench testing & validation','Temperature control, weighing accuracy, analysis & laser functions, safety','System ready for Stage 3 testing']];
+const FLOW=['Manual weighing (standalone scale)','Hand loading into hoppers','AI composition entry','Vacuum / argon chamber','Multi-zone induction heating','Molding / casting','Controlled cooling','Analysis (XRF + AI)','Inspection (thermal + vision)','Laser engraving','Certification','Final product'];
+const zoneName=['Preheating','Melting','Homogenisation','Casting / shaping'];
+function heatAt(lt){const t=lt%16;if(t<4)return{z:0,c:lerp(300,800,t/4)};if(t<8)return{z:1,c:lerp(800,1164.18,(t-4)/4)};if(t<12)return{z:2,c:1164.18+Math.sin((t-8)*2.2)*14};return{z:3,c:lerp(1164.18,1264.18,Math.min(1,(t-12)/2.5))}}
+const facts=a=>`<div class="facts">${a.map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('')}</div>`;
+const ls=a=>`<ul class="ls">${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+const P=(n)=>`Process stage ${n} of 9`;
+const ST=[
+{id:'overview',nav:'Overview',k:'Vishwakarma Awards 2026–27 · Stage 2',t:'Advanced Smart Furnace & Material Analysis System',cam:[14,7,10.5],look:[1.8,1.6,0],bar:'out',cert:1,dur:9,
+ body:()=>`<p>Gold is weighed by hand on a standalone scale. One machine then melts, casts, cools, analyses, engraves and certifies it, inside a single monitored workflow.</p>${facts([[TR(300,800),'Preheating range'],[TR(1064.18,1264.18,2),'Gold processing range'],['AI-assisted','Composition estimation'],['Wi‑Fi / USB','Laser image input']])}<p class="note">Drag the model to orbit, scroll or pinch to zoom, and use the arrow keys or the strip below to move stage by stage. Press Play to run the whole walkthrough.</p>`},
+{id:'problem',nav:'Problem',k:'Problem context',t:'Four jobs, four separate setups',cam:[12,8,13],look:[0.6,1.6,0],dur:12,
+ body:()=>`<span class="tag" id="ptag">Today: separate stations</span><p>Conventional material processing needs temperature control, material analysis, thermal monitoring and engraving to work together. Run separately, the workflow gets complicated and composition records become hard to keep consistent.</p><h2>Key challenges</h2>${ls([`<b>Temperature management</b>: ${TR(300,800)} and ${TR(1064.18,1264.18,2)}`,'<b>Composition analysis</b>: gold, copper and other elements','<b>Thermal monitoring</b>: image capture and analysis','<b>Engraving integration</b>: designs over Wi‑Fi or USB','<b>Thermal protection</b>: insulated chamber, advanced ceramics','<b>Certification</b>: composition certificate generation'])}`,
+ labels:()=>[['A',[-4.2,4.7,0],'Charging'],['B',[0,3.6,0],'Heating'],['C',[3.3,2.0,0],'Casting & cooling'],['D',[7.4,3.2,0],'Analysis, engraving, certificate']]},
+{id:'journey',nav:'User journey',k:'Target user: furnace operator, gold technician or material analyst',t:'Five steps on one touch screen',cam:[6.75,2.3,.55],look:[6.7,2.2,-1.15],hmi:'j',dur:15,
+ body:()=>`<ol class="steps" id="jsteps">${JOUR.map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('')}</ol><p class="note">The 15″ HMI also handles recipe management, data logging and IoT connectivity. Tap a step to pin it on the screen.</p>`},
+{id:'architecture',nav:'Architecture',k:'System architecture',t:'One line from charge to certificate',cam:[14,7,11],look:[1.8,1.7,0],flow:1,gran:1,bar:'out',cert:1,dur:10,
+ body:()=>`<p>The user interface, AI-assisted analysis, thermal system, laser module and certification output are integrated on one frame. Material moves left to right, exactly as in the side-view sketch.</p><div class="flow">${FLOW.map(f=>`<span>${f}</span>`).join('')}</div>${facts([['PLC + AI','Smart control'],['IoT','Wi‑Fi / Ethernet cloud logging']])}`,
+ labels:()=>[[[-5.2,1.35,2.55],'Standalone scale','Not connected',1],[[-5.2,4.6,0],'Elements charging','Loaded by hand'],[[-3.2,3.0,0],'Travelling chamber','',1],[[0,3.4,0],'Heat furnace'],[[2.25,1.0,.3],'Molding','',1],[[4,1.8,0],'Cooling chamber'],[[5.8,1.75,0],'Thermal camera & XRF'],[[7.6,1.8,0],'Laser engraving'],[[9.3,2.6,0],'Final testing & check']]},
+{id:'feeding',nav:'1 Feeding',p:1,k:P(1),t:'Material feeding',cam:[-1.6,4.4,7.0],look:[-5.0,2.9,1.1],gran:1,hand:1,dur:18,
+ body:()=>`<p>Separate hoppers hold gold, copper, silver and other elements. The operator fills each one by hand from the standalone scale, and metered valves feed the travelling chamber.</p>${ls(['<b>Hand loading</b> from the standalone scale, one element at a time','<b>Metered outlet valves</b> on every hopper','<b>RFID material ID</b> so each charge is traceable'])}<div class="cbar">${['#f2c14e','#c9733a','#c9ced6','#8a8f99'].map(c=>`<i style="width:25%;background:${c}"></i>`).join('')}</div><p class="note">Gold · copper · silver · other elements</p>`,
+ labels:()=>[[[-6.4,4.5,0],'Gold','',1],[[-5.6,4.5,0],'Copper','',1],[[-4.8,4.5,0],'Silver'],[[-4.0,4.5,0],'Other elements'],[[-2.6,2.9,.25],'Travelling chamber','Glass-covered conveyor',0,1],[[-5.2,1.35,2.55],'Standalone scale','Not connected',1]]},
+{id:'weighing',nav:'2 Manual weighing',p:1,k:P(2),t:'Manual weighing on a standalone scale',cam:[-.9,3.6,8.4],look:[-5.0,2.75,1.2],gran:1,hand:1,dur:18,
+ body:()=>`<p>The scale stands on its own and is not connected to the system. The operator weighs each element, types the reading into the AI display, then carries it to its hopper by hand.</p><p>From the entered weights the AI display estimates the composition before melting, and the same numbers feed the certificate in stage 9.</p><div class="calc" id="calc">${[['au','Gold (Au)','#f2c14e'],['cu','Copper (Cu)','#c9733a'],['ag','Silver (Ag)','#c9ced6'],['ot','Other elements','#8a8f99']].map(([k,n,c])=>`<label><i class="sw" style="background:${c}"></i>${n}<input id="in-${k}" type="number" inputmode="decimal" min="0" step="0.001" value="${comp[k]}"><span>g</span></label>`).join('')}</div><div class="cbar" id="cbar"></div><div class="res"><div>Total weight<b id="r-tot"></b></div><div>Gold purity<b id="r-au"></b></div><div>Fineness<b id="r-fin"></b></div><div>Karat estimate<b id="r-kt"></b></div></div><p class="note" style="margin-top:10px">Estimate from the weights the operator enters. The certified value comes from XRF analysis in stage 7. Default values match the concept certificate.</p>`,
+ labels:()=>[[[-5.2,1.35,2.55],'Standalone scale',()=>scaleTxt,1],[()=>bowlW,'Carried by hand','Operator transfer',1],[[-4.0,4.45,0],'RFID material ID']]},
+{id:'atmosphere',nav:'3 Vacuum & argon',p:1,k:P(3),t:'Vacuum and argon atmosphere',cam:[3.4,4.7,4.5],look:[0,2.3,-.8],gas:1,tc:300,dur:10,
+ body:()=>`<p>Air is pumped out of the sealed chamber, then argon is injected. An inert atmosphere reduces oxidation while the metal melts.</p><div class="zone" id="g0"><b>Step 1</b><span>Vacuum pump removes air</span></div><div class="zone" id="g1"><b>Step 2</b><span>Argon injection fills the chamber</span></div><div class="meter"><span>Oxygen sensor</span><div><i id="o2" style="background:var(--cool)"></i></div><output id="o2t"></output></div>${ls(['Vacuum pump system','Argon gas injection','Oxygen sensor with automatic gas isolation on leak'])}`,
+ labels:()=>[[[1.15,1.25,-1.45],'Vacuum pump'],[[-.85,2.35,-1.45],'Argon inlet','',1],[[0,3.45,-.1],'Oxygen sensor'],[[.75,2.4,.7],'Vacuum / inert chamber','',1,1]]},
+{id:'heating',nav:'4 Induction heating',p:1,k:P(4),t:'Multi-zone induction heating',cam:[1.6,2.5,3.9],look:[0,1.95,0],heat:1,dur:16,
+ body:()=>`<p>Four induction zones heat an insulated graphite / ceramic crucible. The furnace display shows the temperature in your chosen unit.</p><div class="big" id="tbig"></div><div class="gauge" id="gauge"><i id="gi"></i>${[[300,'300'],[800,'800'],[1064.18,'MP'],[1264.18,'1264']].map(([c,l])=>`<u${l==='MP'?' class="up"':''} style="left:${c/1300*100}%">${l==='MP'?'Gold melts '+num(conv(c),2):num(conv(c))}</u>`).join('')}</div>${zoneName.map((z,i)=>`<div class="zone" id="z${i}"><b>Zone ${i+1}</b><span>${z}</span><small>${[TR(300,800),'from '+T(1064.18,2)+', gold melting point','held inside '+TR(1064.18,1264.18,2),'up to '+T(1264.18,2)][i]}</small></div>`).join('')}`,
+ labels:()=>[[[-.47,2.22,.1],'Zone 1 · preheat','',1],[[-.47,1.96,.1],'Zone 2 · melt','',1],[[-.47,1.7,.1],'Zone 3 · homogenise','',1],[[-.47,1.44,.1],'Zone 4 · cast','',1],[[.3,2.15,.2],'Crucible','Graphite / ceramic'],[[.75,1.3,.75],'Borosilicate window','',0,1],[[0,.84,1.22],'Furnace display','°C · K · °F',0,1]]},
+{id:'molding',nav:'5 Molding',p:1,k:P(5),t:'Molding and casting',cam:[1.7,2.3,2.6],look:[2.4,.95,0],bar:'cast',tc:1264.18,dur:9,
+ body:()=>`<p>Molten gold leaves the furnace through the launder and is cast into moulds. Release is servo-controlled.</p><div class="meter"><span>Mould fill</span><div><i id="fill"></i></div><output id="fillt"></output></div>${ls(['Gold bar mould','Coin mould','Ring mould','Custom moulds on request'])}`,
+ labels:()=>[[[1.7,1.25,0],'Launder','Controlled pour'],[[2.25,.93,0],'Bar mould','',0,1],[[2.25,.93,.3],'Coin mould','',0,1],[[2.25,.93,-.3],'Ring mould','',1]]},
+{id:'cooling',nav:'6 Cooling',p:1,k:P(6),t:'Controlled cooling',cam:[3.4,2.6,3.5],look:[4.2,1.05,0],bar:'cool',dur:10,
+ body:()=>`<p>The cast piece moves into the cooling chamber. Air and water cooling bring it down at a controlled rate, with rapid quench available.</p><div class="big" id="bt" style="color:var(--cool)"></div><div class="meter"><span>Part temperature</span><div><i id="btb" style="background:linear-gradient(90deg,var(--cool),var(--molten))"></i></div><output></output></div>${ls(['Air cooling (top fans)','Water cooling loop','Controlled cooling profile','Rapid quench','Water purification & recirculation tank'])}`,
+ labels:()=>[[[4,1.85,0],'Cooling chamber','Air + water',0,0,'cool'],[[2.6,1.5,-1.4],'Purification & recirculation tank','',1,0,'cool'],[[4.6,1.85,.2],'Fans','',0,0,'cool']]},
+{id:'analysis',nav:'7 Analysis',p:1,k:P(7),t:'XRF, thermal and vision analysis',cam:[7.1,2.2,3.0],look:[5.8,1.15,0],bar:'an',dur:10,
+ body:()=>`<p>XRF measures the composition, a high-resolution thermal camera checks heat distribution, and a vision camera runs AI defect detection.</p><h2>XRF readout</h2>${[['au','Gold (Au)'],['cu','Copper (Cu)'],['ag','Silver (Ag)'],['ot','Impurities']].map(([k,n])=>`<div class="meter"><span>${n}</span><div><i id="x-${k}"></i></div><output id="xo-${k}"></output></div>`).join('')}<div class="res"><div>Karat value<b id="x-kt"></b></div><div>Defects<b id="x-df"></b></div></div><p class="note" style="margin-top:10px">Simulated readout using the stage 2 composition.</p>`,
+ labels:()=>[[[5.65,1.45,0],'XRF analysis unit','Au · Cu · Ag · impurities',1],[[5.95,1.55,.32],'Thermal camera','Real-time imaging'],[[5.95,1.5,-.32],'Vision camera','AI defect detection',1,1]]},
+{id:'engraving',nav:'8 Laser engraving',p:1,k:P(8),t:'Fibre laser engraving',cam:[8.9,2.2,3.0],look:[7.6,1.1,0],bar:'las',dur:10,
+ body:()=>`<p>A 30 W fibre laser marks the hallmark, QR code, serial number and logo inside a laser-safe enclosure. Designs arrive over Wi‑Fi or a USB pendrive.</p>${facts([['30 W','Fibre laser'],['Wi‑Fi / USB','Design input']])}<div class="flow"><span class="on">Hallmark</span><span class="on">QR code</span><span class="on">Serial number</span><span class="on">Logo</span></div><div class="file"><label class="ib cta" for="logo">Upload a logo</label><input type="file" id="logo" accept="image/*"><span class="note" id="logon">Try your own design. It stays in this browser.</span></div>`,
+ labels:()=>[[[7.6,1.62,0],'Fibre laser 30 W'],[[7.05,1.2,.5],'Laser-safe enclosure','Interlocked',1],[[8.25,1.45,.5],'Engraving & output control','',0,1]]},
+{id:'certification',nav:'9 Certification',p:1,k:P(9),t:'Composition certificate',cam:[10.9,2.9,4.1],look:[9.3,1.6,0],bar:'out',cert:1,dur:10,
+ body:()=>{const c=cs();return `<p>The system writes a material-composition certificate from the analysis: a PDF report with QR verification and batch tracking.</p><table><tbody>${[['Batch','Sample-001'],['Weight',num(c.tot,3)+' g'],['Gold (Au)',num(c.au,2)+' %'],['Copper (Cu)',num(c.cu,2)+' %'],['Silver (Ag)',num(c.ag,2)+' %'],['Others',num(c.ot,2)+' %'],['Fineness · purity',c.fin+' · '+c.g]].map(([a,b])=>`<tr><td>${a}</td><td class="n" style="text-align:right">${b}</td></tr>`).join('')}</tbody></table>${ls(['Automatic PDF certificate','QR verification','Batch tracking','Purity and weight report'])}<p class="note">Sample certificate. Values follow the stage 2 inputs.</p>`},
+ labels:()=>[[[9.3,1.45,.3],'Composition certificate','',0,1],[[9.3,.95,.4],'Final output collection','',1,1]]},
+{id:'chamber',nav:'Chamber materials',k:'Chamber structure & materials',t:'Layered thermal containment',cam:[3.1,4.4,5.4],look:[0,2.9,0],layers:1,tc:800,dur:12,
+ body:()=>`<p>The chamber telescopes open here to show each layer, from the hot zone out to the protective cover.</p><div style="overflow-x:auto"><table class="stack"><thead><tr><th>Material</th><th>Max service</th><th>Use</th></tr></thead><tbody>${MATS.map(([m,a,b,p,u])=>`<tr><td><b style="font-weight:600">${m}</b><br><span class="note">${p}</span></td><td class="n">${a==null?'up to '+T(b):TR(a,b)}</td><td>${u}</td></tr>`).join('')}</tbody></table></div><h2>Temperature classes</h2>${ls([`Conventional silicate ceramics: ${TR(550,800)}`,`Advanced technical ceramics: ${TR(1500,2000)}`,`UHTCs: ${TR(3000,3900)}`])}<h2>Conceptual structure</h2>${ls(['Fibre-wool cable bundle routing','Insulated chamber design','Glass observation section','High-temperature thermal containment'])}`,
+ labels:()=>[[()=>lay(0),'UHTC hot zone'],[()=>lay(1),'Advanced ceramic lining'],[()=>lay(2),'Zirconia insulation'],[()=>lay(3),'Ceramic fibre wool'],[()=>lay(4),'PBI outer cover'],[[-.47,1.6,.2],'Induction coil','Inside the hot zone',1]]},
+{id:'specs',nav:'Specifications',k:'Technical specifications',t:'What the system does, in numbers',cam:[13,9,8],look:[1.8,1.5,0],bar:'out',cert:1,tc:800,dur:12,
+ body:()=>`${facts([[TR(300,1264.18),'Temperature range'],['Vacuum / argon','Inert atmosphere'],['Induction','Multi-zone heating'],['XRF + AI','Composition analysis'],['Thermal + vision','Imaging'],['30 W fibre','Laser'],['Wi‑Fi / USB','Laser input'],['Wi‑Fi / Ethernet','IoT cloud logging'],['415 V 3-phase','50 Hz supply'],['Standalone','Manual weighing scale'],['2600 × 1200 × 1900','Approx. L × W × H, mm']])}<div style="overflow-x:auto"><table class="stack"><thead><tr><th>Section</th><th>Technical specification</th></tr></thead><tbody>${[['System architecture','Temperature configuration, weighing input, composition estimation, thermal imaging, laser engraving and certificate generation'],['Technical specifications',`Preheating ${TR(300,800)}; gold processing ${TR(1064.18,1264.18,2)}; units °C, K, °F; input Wi‑Fi / USB; output composition certificate`],['Chamber structure & materials',`Ceramic fibre wool, zirconia insulation, conventional ceramics (${TR(550,800)}), advanced ceramics (${TR(1500,2000)}), UHTCs (${TR(3000,3900)})`],['Core technical innovation','AI composition estimation, thermal image processing, laser engraving, temperature display and digital certification in one unified workflow']].map(r=>`<tr><td><b style="font-weight:600">${r[0]}</b></td><td>${r[1]}</td></tr>`).join('')}</tbody></table></div><h2>Displays</h2>${ls(['Furnace display: °C, K or °F','Preset mode 1: laser engraving, shape orientation and selection','Preset mode 2: thermal image processing, capture and monitoring','Main AI display: weight entry, element selection, composition estimate, certificate'])}`,
+ labels:()=>[[[-5.2,4.5,0],'Smart material feeding'],[[0,3.45,0],'Multi-zone induction furnace'],[[4,1.85,0],'Smart cooling'],[[6.7,2.95,-1.45],'AI control & HMI'],[[7.6,1.8,0],'Laser module','',0,1],[[9.3,2.65,0],'Certification & output']]},
+{id:'maker-journey',nav:'Maker journey',k:'Your maker journey',t:'From concept to engineered prototype',cam:[12.5,9,9.5],look:[1.8,1.4,-.3],maker:1,dur:10,
+ body:()=>`<div class="two"><div id="mk0"><h2 style="margin-top:0">Stage 1 · Ideation & system design</h2>${ls(['<b>Problem</b>: heating, weighing, analysis and certification done separately','<b>Concept</b>: integrated furnace with automated feeding, precision weighing, induction heating and AI composition analysis','<b>Architecture</b>: chamber, induction coil, vacuum / argon, cooling, analysis module, control panel','<b>Initial design</b>: exploded-view concept of the component layout','<b>Outcome</b>: one unified system for processing, analysis, engraving and certification'])}</div><div id="mk1"><h2 style="margin-top:0">Stage 2 · Engineering & prototype validation</h2>${ls(['<b>Mechanical</b>: CAD of chamber, hoppers, crucible, insulation, frame','<b>Electronics</b>: controller, temperature circuit, weighing interface, power control','<b>Software</b>: HMI, temperature setup, material input, AI analysis, certificates','<b>Integration</b>: heating, vacuum / argon, cooling, thermal imaging, laser','<b>Testing</b>: temperature accuracy, weighing repeatability, insulation, safety, analysis','<b>Documentation</b>: CAD files, schematics, code, BOM, photos, test reports'])}</div></div>`},
+{id:'roadmap',nav:'Roadmap',k:'4-month fabrication plan',t:'Machining to bench-tested prototype',cam:[12.5,7,9.5],look:[1.8,1.5,-.3],road:1,dur:16,
+ body:()=>`<div class="months" id="months">${MONTH.map(([m,t,d,o],i)=>`<button data-m="${i+1}"><b><small>${m}</small>${t}</b><span>${d}. Output: ${o}.</span></button>`).join('')}</div><div class="two"><div class="on"><h2 style="margin-top:0">Stage 3 target</h2><p style="margin:0">Prototype ready for functional field testing, with validated performance, safety checks and test records.</p></div></div><p class="note">The model builds up month by month. Tap a month to hold it.</p>`},
+{id:'safety',nav:'Safety',k:'Safety & hazard mitigation',t:'Ten hazards, each with a guard',cam:[12.5,7.5,9.5],look:[1.8,1.5,-.4],mk:'h',tc:1164,dur:12,
+ body:()=>`<p class="note">Tap a row or a marker to fly to it.</p><table class="stack"><thead><tr><th>#</th><th>Hazard</th><th>Mitigation</th></tr></thead><tbody>${HAZ.map((h,i)=>`<tr class="pick" data-i="${i}"><td>${i+1}</td><td><b style="font-weight:600">${h[0]}</b><br><span class="note">${h[1]}</span></td><td>${h[2]}</td></tr>`).join('')}</tbody></table>`},
+{id:'risks',nav:'Risks',k:'Technical challenges & risk mitigation',t:'Twelve failure modes, twelve fallbacks',cam:[13,8.5,8],look:[1.8,1.5,-.4],mk:'r',tc:800,dur:12,
+ body:()=>`<p class="note">Tap a row or a marker to fly to it.</p><table class="stack"><thead><tr><th>#</th><th>Risk</th><th>Backup solution</th></tr></thead><tbody>${RISK.map((h,i)=>`<tr class="pick" data-i="${i}"><td>${i+1}</td><td><b style="font-weight:600">${h[0]}</b></td><td>${h[1]}</td></tr>`).join('')}</tbody></table>`},
+{id:'thanks',nav:'Thank you',k:'VK26-IITI-AHM-0363',t:'Thank you',cam:[10,4.8,10],look:[0.8,1.8,0],bar:'out',cert:1,tc:1164,orbit:1,gran:1,dur:12,
+ body:()=>`<p>Advanced Smart Furnace & Material Analysis System: one integrated line for gold processing, material analysis, laser engraving and certification.</p>${facts([['4 months','Fabrication plan'],['Stage 3','Functional field testing']])}<button class="ib cta" id="again">Start again</button>`}
+];
+const N=ST.length;
+/* ---------- UI ---------- */
+const panel=$('#panel'),chips=$('#chips'),labWrap=$('#labels');
+chips.innerHTML=ST.map((s,i)=>`<button data-i="${i}" class="${s.p?'p':''}">${s.nav}</button>`).join('');
+let cur=-1,lt=0,playing=false,focus=null,month=5,monthPin=0,jPin=-1,hudT=0;
+function go(i,fromHash){
+ i=(i+N)%N;if(i===cur)return;cur=i;lt=0;focus=null;monthPin=0;jPin=-1;tyaw=0;tpitch=0;tzoom=1;
+ const s=ST[i];if(!fromHash)try{history.replaceState(null,'','#'+s.id)}catch(e){location.hash=s.id}
+ renderPanel(true);
+ chips.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-current',j===i));
+ const cb=chips.children[i];chips.scrollTo({left:cb.offsetLeft-chips.clientWidth/2+cb.offsetWidth/2,behavior:reduce?'auto':'smooth'});
+ $('#prog').style.width=((i+1)/N*100)+'%';
+ if(ok)enterStage(s);
+}
+function renderPanel(top){
+ const s=ST[cur],y=panel.scrollTop;
+ panel.innerHTML=`<p class="k">${s.k}</p><h1>${s.t}</h1>`+s.body();
+ if(top){panel.scrollTop=0;if(innerWidth<900&&scrollY>innerHeight*.3)scrollTo({top:0,behavior:reduce?'auto':'smooth'})}else panel.scrollTop=y;
+ bindPanel(s);
+}
+function bindPanel(s){
+ if(s.id==='weighing'){['au','cu','ag','ot'].forEach(k=>$('#in-'+k).addEventListener('input',e=>{const v=parseFloat(e.target.value);comp[k]=isFinite(v)&&v>=0?v:0;updCalc();certDirty=1}));updCalc()}
+ if(s.id==='journey')panel.querySelectorAll('#jsteps li').forEach((li,i)=>li.addEventListener('click',()=>{jPin=i;stopPlay()}));
+ if(s.id==='roadmap')panel.querySelectorAll('#months button').forEach(b=>b.addEventListener('click',()=>{monthPin=+b.dataset.m;stopPlay()}));
+ if(s.mk)panel.querySelectorAll('tr.pick').forEach(tr=>tr.addEventListener('click',()=>setFocus(+tr.dataset.i)));
+ if(s.id==='engraving'){const f=$('#logo');f.addEventListener('change',()=>{const file=f.files[0];if(!file)return;const img=new Image();img.onload=()=>{logoImg=img;$('#logon').textContent='Engraving your logo.';lt=0};img.src=URL.createObjectURL(file)})}
+ const a=$('#again');if(a)a.addEventListener('click',()=>go(0));
+}
+function updCalc(){const c=cs();$('#cbar').innerHTML=[['au','#f2c14e'],['cu','#c9733a'],['ag','#c9ced6'],['ot','#8a8f99']].map(([k,col])=>`<i style="width:${c[k]}%;background:${col}"></i>`).join('');$('#r-tot').textContent=num(c.tot,3)+' g';$('#r-au').textContent=num(c.au,2)+' %';$('#r-fin').textContent=c.fin;$('#r-kt').textContent=num(c.kt,2)+' K · '+c.g}
+function setFocus(i){focus=i;stopPlay();panel.querySelectorAll('tr.pick').forEach(tr=>tr.classList.toggle('on',+tr.dataset.i===i));labs.forEach((l,j)=>l.el.classList.toggle('on',j===i));const tr=panel.querySelector(`tr.pick[data-i="${i}"]`);if(tr&&innerWidth>=900)tr.scrollIntoView({block:'nearest',behavior:reduce?'auto':'smooth'})}
+chips.addEventListener('click',e=>{const b=e.target.closest('button');if(b){stopPlay();go(+b.dataset.i)}});
+$('#prev').onclick=()=>{stopPlay();go(cur-1)};$('#next').onclick=()=>{stopPlay();go(cur+1)};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'||e.key==='PageDown'){stopPlay();go(cur+1);e.preventDefault()}else if(e.key==='ArrowLeft'||e.key==='PageUp'){stopPlay();go(cur-1);e.preventDefault()}});
+const playB=$('#play');function stopPlay(){playing=false;playB.textContent='Play';playB.setAttribute('aria-label','Play presentation')}
+playB.onclick=()=>{playing=!playing;playB.textContent=playing?'Pause':'Play';playB.setAttribute('aria-label',playing?'Pause presentation':'Play presentation');if(playing&&cur===N-1)go(0);lt=Math.min(lt,1)};
+$('#notes').onclick=e=>{const h=document.body.classList.toggle('nonotes');e.currentTarget.textContent=h?'Show notes':'Hide notes';e.currentTarget.setAttribute('aria-pressed',h);if(ok)resize()};
+$('#fs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+const segB=[...document.querySelectorAll('.seg button')];
+function setUnit(u){unit=u;try{localStorage.setItem('sf-unit',u)}catch(e){}segB.forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===u));if(cur>=0)renderPanel(false);certDirty=1}
+segB.forEach(b=>b.onclick=()=>setUnit(b.dataset.u));segB.forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===unit));
+/* ---------- 3D ---------- */
+let ok=typeof THREE!=='undefined',R;
+const V=(x,y,z)=>ok?new THREE.Vector3(x,y,z):null;
+if(ok){try{R=new THREE.WebGLRenderer({canvas:$('#c'),antialias:true,powerPreference:'high-performance'})}catch(e){ok=false}}
+if(!ok)$('#nogl').style.display='grid';
+let scene,cam,labs=[],certDirty=1,enterStage=()=>{},lay=()=>null;
+if(ok){
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.95;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+scene=new THREE.Scene();scene.background=new THREE.Color(0x0c0d10);scene.fog=new THREE.Fog(0x0c0d10,20,44);
+cam=new THREE.PerspectiveCamera(38,1,.1,200);
+{const pm=new THREE.PMREMGenerator(R),es=new THREE.Scene();es.add(new THREE.Mesh(new THREE.SphereGeometry(20,24,12),new THREE.MeshBasicMaterial({color:0x202329,side:THREE.BackSide})));
+ const sb=(c,x,y,z,w,h)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m)};
+ sb(0xffffff,0,13,3,16,5);sb(0xffe0b0,-13,4,7,6,9);sb(0x9fbfff,13,5,-5,6,9);sb(0xff7a2a,0,-5,12,12,3);
+ scene.environment=pm.fromScene(es,.04).texture}
+scene.add(new THREE.HemisphereLight(0xaab8cc,0x24160c,.22));
+const key=new THREE.DirectionalLight(0xfff0da,1.7);key.position.set(6,13,9);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-14,right:14,top:9,bottom:-9,near:1,far:45});key.shadow.bias=-.0005;key.target.position.set(1.5,0,0);scene.add(key,key.target);
+const rim=new THREE.DirectionalLight(0x8fb4ff,.7);rim.position.set(-9,6,-10);scene.add(rim);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshStandardMaterial({color:0x07080a,roughness:1,metalness:0,envMapIntensity:.15}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const grid=new THREE.GridHelper(60,60,0x1f2329,0x14161a);grid.position.y=.002;scene.add(grid);
+const std=(c,m=.5,r=.5,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:m,roughness:r},o));
+const M={frame:std(0x272b32,.45,.55),steel:std(0x9aa1ab,.9,.3),dark:std(0x1c1f25,.6,.5),panel:std(0x434a54,.55,.42),belt:std(0x131519,.1,.9),graphite:std(0x1b1b1d,.2,.85),
+ glass:std(0xaad4ff,0,.05,{transparent:true,opacity:.14,depthWrite:false}),blue:std(0x6cc8ff,0,.05,{transparent:true,opacity:.13,depthWrite:false,side:THREE.DoubleSide}),
+ amber:std(0xffa63a,0,.05,{transparent:true,opacity:.3,depthWrite:false,emissive:0xff7a1a,emissiveIntensity:0,side:THREE.DoubleSide}),
+ shell:std(0x7d848e,.85,.33,{side:THREE.DoubleSide}),ceramic:std(0xd8cfbf,.05,.8,{side:THREE.DoubleSide}),peek:std(0xd9c49a,.1,.55),argon:std(0x2c7fb3,.4,.4),red:std(0xd8322a,.2,.35,{emissive:0x500000}),warn:std(0xf0b842,.2,.5)};
+const all=[],glassL=[];
+function add(par,geo,m,x=0,y=0,z=0,o={}){const me=new THREE.Mesh(geo,m);me.position.set(x,y,z);if(o.r)me.rotation.set(...o.r);if(o.s)me.scale.set(...o.s);me.castShadow=o.cs!==false&&!m.transparent;me.receiveShadow=true;me.userData.m=o.m||1;if(m.transparent)glassL.push(me);else if(!o.fx)all.push(me);par.add(me);return me}
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),C=(a,b,h,s=32,open=false,ts=0,tl=Math.PI*2)=>new THREE.CylinderGeometry(a,b,h,s,1,open,ts,tl);
+const Y0=.64,PI=Math.PI;
+const G={A:new THREE.Group(),B:new THREE.Group(),C:new THREE.Group(),D:new THREE.Group()};const SPX={A:-2.8,B:-.9,C:1,D:2.9};Object.values(G).forEach(g=>scene.add(g));
+function platform(g,x0,x1){const w=x1-x0-.05,cx=(x0+x1)/2;add(g,B(w,.44,3.1),M.frame,cx,.38,-.45);add(g,B(w+.02,.04,3.14),M.dark,cx,.62,-.45);for(const fx of[x0+.2,x1-.2])for(const fz of[-1.8,.9])add(g,C(.07,.09,.16,12),M.dark,fx,.08,fz)}
+function frameBox(g,cx,cy,cz,w,h,d,m,t=.05){for(const sy of[-1,1])for(const sz of[-1,1])add(g,B(w,t,t),m,cx,cy+sy*h/2,cz+sz*d/2);for(const sx of[-1,1])for(const sz of[-1,1])add(g,B(t,h,t),m,cx+sx*w/2,cy,cz+sz*d/2);for(const sx of[-1,1])for(const sy of[-1,1])add(g,B(t,t,d),m,cx+sx*w/2,cy+sy*h/2,cz)}
+const tube=(pts,r=.035)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),60,r,8);
+function canvasTex(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return{c,x:c.getContext('2d'),t}}
+/* --- section A: charging, weighing, travelling chamber --- */
+const A=G.A;platform(A,-7.3,-1.3);
+const HX=[-6.4,-5.6,-4.8,-4.0],HC=[0xf2c14e,0xc9733a,0xc9ced6,0x8a8f99];
+for(const x of[-6.85,-3.55])for(const z of[-.36,.36])add(A,B(.08,3.1-Y0,.08),M.frame,x,(3.1+Y0)/2,z);
+add(A,B(3.5,.06,.06),M.frame,-5.2,3.1,.36);add(A,B(3.5,.06,.06),M.frame,-5.2,3.1,-.36);
+HX.forEach((x,i)=>{add(A,C(.3,.3,.7,40,true),M.shell,x,4.05,0);add(A,new THREE.TorusGeometry(.3,.022,8,40),M.dark,x,4.4,0,{r:[PI/2,0,0]});add(A,new THREE.CircleGeometry(.29,32),std(HC[i],.7,.5),x,3.86,0,{r:[-PI/2,0,0]});add(A,C(.3,.07,.45,40),M.steel,x,3.475,0);add(A,C(.055,.055,.22,16),M.dark,x,3.15,0);
+ add(A,C(.305,.305,.12,40),std(HC[i],.85,.32),x,3.92,0);add(A,B(.66,.03,.66),M.frame,x,3.235,0);
+ add(A,B(.12,.08,.02),std(0x223344,.3,.4,{emissive:0x1a6fb0,emissiveIntensity:.6}),x,4.2,.31,{m:2})});
+add(A,B(5.9,.06,.42),M.belt,-3.95,2.57,0);for(const z of[-.24,.24])add(A,B(5.9,.08,.04),M.frame,-3.95,2.6,z);
+add(A,B(5.9,.36,.56),M.glass,-3.95,2.78,0);
+for(const x of[-6.75,-5.2,-3.6,-2.1])for(const z of[-.22,.22])add(A,B(.06,2.54-Y0,.06),M.frame,x,(2.54+Y0)/2,z);
+add(A,C(.05,.05,.46,16),M.steel,-6.9,2.57,0,{r:[PI/2,0,0]});
+/* --- section B: furnace, gas --- */
+const Bg=G.B;platform(Bg,-1.3,1.6);
+const shellG=new THREE.Group(),coreG=new THREE.Group(),layG=new THREE.Group();Bg.add(shellG,coreG,layG);
+add(Bg,C(1.15,1.25,.36,56),M.frame,0,Y0+.18,0);
+for(const a of[PI/4,3*PI/4,5*PI/4,7*PI/4])add(Bg,B(.2,.12,.2),M.peek,Math.sin(a)*.98,1.06,Math.cos(a)*.98);
+const gap=.95;add(shellG,C(1,1,1.8,72,true,gap/2,PI*2-gap),M.shell,0,1.9,0);add(shellG,C(.9,.9,1.8,72,true,gap/2,PI*2-gap),M.ceramic,0,1.9,0);
+for(const ph of[gap/2,-gap/2])add(shellG,new THREE.PlaneGeometry(.1,1.8),M.shell,Math.sin(ph)*.95,1.9,Math.cos(ph)*.95,{r:[0,ph-PI/2,0]});
+for(const y of[1.125,2.675])add(shellG,C(1,1,.25,24,true,-gap/2,gap),M.shell,0,y,0);
+const win=add(shellG,C(.98,.98,1.3,24,true,-gap/2,gap),M.amber,0,1.9,0);
+for(const y of[1.04,2.76])add(shellG,C(1.03,1.03,.06,72),M.dark,0,y,0);
+add(shellG,C(1.06,1.06,.16,72),M.steel,0,2.88,0);
+const dome=add(shellG,new THREE.SphereGeometry(.85,48,16,0,PI*2,0,PI/2),M.steel,0,2.96,0,{s:[1,.36,1]});
+for(let i=0;i<18;i++){const a=i/18*PI*2;add(shellG,C(.025,.025,.06,8),M.dark,Math.sin(a)*1,2.99,Math.cos(a)*1)}
+add(shellG,C(.12,.12,.28,20),M.steel,0,3.3,0);add(shellG,C(.16,.16,.05,20),M.dark,0,3.45,0);
+for(const x of[-.45,.45])add(shellG,C(.06,.06,.3,16),M.steel,x,3.1,-.3);
+add(shellG,C(.03,.03,.25,10),std(0x6e7a88,.8,.3),0,3.2,-.55,{m:2});
+add(shellG,C(.17,.17,.32,24),M.steel,-1.02,2.6,0,{r:[0,0,PI/2]});
+add(Bg,B(1.36,.08,.18),M.dark,1.65,1.18,0);for(const z of[-.09,.09])add(Bg,B(1.36,.06,.02),M.dark,1.65,1.24,z);
+const fdisp=canvasTex(256,96);add(Bg,B(.5,.22,.04),M.dark,0,.84,1.2);add(Bg,new THREE.PlaneGeometry(.44,.165),new THREE.MeshBasicMaterial({map:fdisp.t,toneMapped:false}),0,.84,1.221,{m:3});
+/* core: crucible, melt, coil */
+add(coreG,C(.36,.32,.9,40,true),M.graphite,0,1.8,0);add(coreG,new THREE.CircleGeometry(.32,32),M.graphite,0,1.36,0,{r:[-PI/2,0,0]});
+const meltM=std(0xffb040,.3,.35,{emissive:0xff6a00,emissiveIntensity:0});const melt=add(coreG,new THREE.CircleGeometry(.345,40),meltM,0,2.1,0,{r:[-PI/2,0,0],fx:1});
+class Helix extends THREE.Curve{constructor(r,a,b,t){super();this.r=r;this.a=a;this.b=b;this.t=t}getPoint(u,o=new THREE.Vector3()){const g=u*this.t*PI*2;return o.set(Math.sin(g)*this.r,this.a+(this.b-this.a)*u,Math.cos(g)*this.r)}}
+const coilM=[0,1,2,3].map(()=>std(0xc9733a,1,.28,{emissive:0xff5a00,emissiveIntensity:0}));
+const coil=[0,1,2,3].map(i=>{const y1=2.35-i*.26,y0=y1-.24;return add(coreG,new THREE.TubeGeometry(new Helix(.455,y0,y1,2.4),140,.027,8),coilM[i],0,0,0,{m:2})});
+add(coreG,tube([[-.2,1.32,-.42],[-.25,1.0,-.9],[-.25,.8,-1.3]],.03),std(0xc9733a,1,.3),0,0,0,{m:2});
+const fl=new THREE.PointLight(0xff7a1a,0,7,2);fl.position.set(0,1.95,.75);Bg.add(fl);
+/* chamber layers (shown in materials stage) */
+const LAYC=[[.5,.56,0x5b4c44],[.56,.645,0xe2dccf],[.645,.745,0xeee3c2],[.745,.875,0xf6f3ec],[.875,.95,0x8a5a2e]];
+const layers=LAYC.map(([ri,ro,col])=>{const g=new THREE.Group(),m=std(col,.1,.78,{side:THREE.DoubleSide}),ts=PI/2,tl=PI*1.5,h=1.8;
+ add(g,C(ro,ro,h,64,true,ts,tl),m);add(g,C(ri,ri,h,64,true,ts,tl),m);const ring=new THREE.RingGeometry(ri,ro,64,1,0,tl);ring.rotateX(-PI/2);add(g,ring,m,0,h/2,0);add(g,ring,m,0,-h/2,0);
+ const rm=(ri+ro)/2;for(const ph of[ts,ts+tl])add(g,new THREE.PlaneGeometry(ro-ri,h),m,Math.sin(ph)*rm,0,Math.cos(ph)*rm,{r:[0,ph-PI/2,0]});g.position.y=1.9;g.userData.rm=rm;layG.add(g);return g});
+layG.visible=false;
+lay=i=>{const g=layers[i];return new THREE.Vector3(Math.sin(PI*2-.25)*g.userData.rm,g.position.y+.9,Math.cos(PI*2-.25)*g.userData.rm).add(Bg.position)};
+/* gas */
+add(Bg,C(.2,.2,1.5,28),M.argon,-.85,Y0+.75,-1.45);add(Bg,new THREE.SphereGeometry(.2,24,12,0,PI*2,0,PI/2),M.argon,-.85,Y0+1.5,-1.45);add(Bg,C(.05,.05,.16,12),M.steel,-.85,2.38,-1.45);add(Bg,C(.205,.205,.1,28),std(0xe8e8e8,.2,.5),-.85,1.95,-1.45);
+const argC=new THREE.CatmullRomCurve3([[-.85,2.45,-1.45],[-.85,3.25,-1.2],[-.45,3.4,-.55],[-.45,3.22,-.3]].map(p=>new THREE.Vector3(...p)));add(Bg,new THREE.TubeGeometry(argC,60,.032,8),M.steel);
+add(Bg,B(.8,.12,.42),M.dark,1.05,Y0+.06,-1.45);add(Bg,C(.16,.16,.46,24),std(0x37506b,.6,.4),.85,.98,-1.45,{r:[0,0,PI/2],m:2});add(Bg,B(.3,.36,.34),M.panel,1.25,.95,-1.45);
+const vacC=new THREE.CatmullRomCurve3([[1.25,1.15,-1.45],[1.25,3.2,-1.25],[.45,3.42,-.55],[.45,3.22,-.3]].map(p=>new THREE.Vector3(...p)));add(Bg,new THREE.TubeGeometry(vacC,60,.04,8),M.steel);
+/* --- section C: moulds, cooling --- */
+const Cg=G.C;platform(Cg,1.6,5.0);
+add(Cg,B(3.35,.06,.5),M.belt,3.32,.74,0);for(const z of[-.27,.27])add(Cg,B(3.35,.08,.04),M.frame,3.32,.76,z);
+add(Cg,B(.95,.12,.85),M.dark,2.25,.83,0);add(Cg,B(.46,.01,.22),M.graphite,2.25,.893,0);add(Cg,C(.11,.11,.01,24),M.graphite,2.25,.893,.3);add(Cg,new THREE.TorusGeometry(.085,.028,10,28),M.graphite,2.25,.89,-.3,{r:[PI/2,0,0]});
+const hotM=std(0xf2c14e,1,.3,{emissive:0xff5a00,emissiveIntensity:0});
+const coin=add(Cg,C(.1,.1,.03,24),hotM,2.25,.9,.3,{fx:1}),ring=add(Cg,new THREE.TorusGeometry(.085,.026,10,28),hotM,2.25,.9,-.3,{r:[PI/2,0,0],fx:1});
+add(Cg,B(1.4,1.0,1.1),M.blue,4,1.14,0);frameBox(Cg,4,1.14,0,1.42,1.02,1.12,M.frame,.05);
+const fans=[3.65,4.35].map(x=>{add(Cg,C(.24,.24,.07,28),M.dark,x,1.7,0);const f=new THREE.Group();f.position.set(x,1.75,0);for(let i=0;i<4;i++)add(f,B(.2,.01,.06),M.steel,.1*Math.cos(i*PI/2),0,.1*Math.sin(i*PI/2),{r:[0,i*PI/2,0],m:2});Cg.add(f);return f});
+add(Cg,B(.8,.8,.5),std(0x2d4a5e,.4,.45),2.6,Y0+.4,-1.4);for(const x of[3.15,3.35])add(Cg,C(.08,.08,.6,16),M.steel,x,Y0+.3,-1.4);
+add(Cg,tube([[2.95,1.2,-1.4],[3.6,1.5,-1.2],[4,1.45,-.58]],.035),std(0x3a7fb0,.6,.35));
+/* --- section D: analysis, laser, output, HMI --- */
+const D=G.D;platform(D,5.0,10.0);
+add(D,B(3.5,.06,.5),M.belt,6.8,.74,0);for(const z of[-.27,.27])add(D,B(3.5,.08,.04),M.frame,6.8,.76,z);
+for(const z of[-.62,.62])add(D,B(.08,1.0,.08),M.frame,5.8,Y0+.5,z);add(D,B(.1,.08,1.32),M.frame,5.8,1.64,0);
+add(D,C(.08,.12,.3,24),M.panel,5.65,1.45,0,{m:2});
+for(const z of[.32,-.32]){add(D,B(.16,.12,.2),M.dark,5.95,1.53,z,{m:2});add(D,C(.04,.04,.06,16),std(0x111,.2,.1),5.95,1.45,z,{m:2})}
+const scanM=new THREE.MeshBasicMaterial({color:0x9fd8ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});const scan=add(D,C(.01,.2,.42,32,true),scanM,5.65,1.09,0,{fx:1});
+add(D,B(1.1,.05,1.0),M.dark,7.6,1.74,0);add(D,B(1.1,1.1,.04),M.dark,7.6,1.19,-.5);frameBox(D,7.6,1.19,0,1.1,1.1,1.0,M.frame,.05);
+add(D,B(1.1,1.0,.02),M.amber,7.6,1.2,.5);for(const x of[7.05,8.15])add(D,B(.02,.7,1.0),M.amber,x,1.35,0);
+add(D,B(1.0,.05,.08),M.steel,7.6,1.64,0);const head=new THREE.Group();head.position.set(7.6,0,0);D.add(head);add(head,B(.2,.28,.2),M.panel,0,1.47,0,{m:2});add(head,C(.03,.05,.1,16),M.steel,0,1.28,0,{m:2});
+const beamM=new THREE.MeshBasicMaterial({color:0xff3b2a,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});const beam=add(head,C(.007,.007,.34,8),beamM,0,1.06,0,{fx:1});
+add(D,new THREE.CircleGeometry(.08,3),M.warn,7.6,1.62,.515,{r:[0,0,PI/2]});
+add(D,B(.22,.3,.06),M.dark,8.28,1.3,.48);add(D,new THREE.PlaneGeometry(.18,.12),new THREE.MeshBasicMaterial({color:0x1d6fa8}),8.28,1.36,.511,{m:3});
+add(D,B(.8,.26,.9),M.panel,9.3,Y0+.13,0);add(D,B(.7,.02,.8),M.dark,9.3,.905,0);
+add(D,B(1.1,2.2,.6),std(0x3b424c,.4,.5),6.7,Y0+1.1,-1.45);add(D,B(.004,1.6,.004),M.dark,6.7,1.5,-1.148);
+const hmi=canvasTex(640,400);add(D,new THREE.PlaneGeometry(.9,.56),new THREE.MeshBasicMaterial({map:hmi.t,toneMapped:false}),6.7,2.25,-1.146,{m:3});
+[[0x2bb673,6.35],[0xf0b842,6.5],[0x3a8ee6,6.65],[0x999999,6.8]].forEach(([c,x])=>add(D,C(.035,.035,.03,16),std(c,.2,.4),x,1.78,-1.14,{r:[PI/2,0,0],m:2}));
+add(D,C(.06,.06,.04,20),M.red,7.0,1.78,-1.14,{r:[PI/2,0,0],m:2});
+add(D,C(.02,.02,.1,8),M.steel,7.1,2.89,-1.45);const stack=[[0xff3b2a,2.98],[0xf0b842,3.1],[0x2bd673,3.22]].map(([c,y])=>add(D,C(.055,.055,.11,20),std(c,.1,.3,{emissive:c,emissiveIntensity:.15,transparent:false}),7.1,y,-1.45,{m:2}));
+add(D,B(.9,.7,.5),std(0x2a2e35,.5,.5),9.3,Y0+.35,-1.45,{m:2});for(const x of[9.1,9.5])add(D,new THREE.CircleGeometry(.1,24),M.dark,x,1.0,-1.199,{m:2});
+add(D,tube([[6.2,.75,-1.25],[3.5,.7,-1.25],[.8,.75,-1.1],[-.25,.8,-1.3]],.028),std(0xe9e4da,.1,.6),0,0,0,{m:2});
+const cert=canvasTex(600,800);const certP=add(D,new THREE.PlaneGeometry(.72,.96),new THREE.MeshBasicMaterial({map:cert.t,toneMapped:false,side:THREE.DoubleSide}),9.3,2.05,.05,{m:3,cs:false,fx:1});
+/* --- product bar & fx --- */
+const barG=new THREE.Group();scene.add(barG);const barM=std(0xf2c14e,1,.2,{emissive:0xff5a00,emissiveIntensity:0});
+const barGeo=C(.7,.85,1,4,false);barGeo.rotateY(PI/4);const bar=add(barG,barGeo,barM,0,.06,0,{s:[.36,.12,.17],fx:1});
+const eng=canvasTex(512,256);const engP=add(barG,new THREE.PlaneGeometry(.35,.165),new THREE.MeshBasicMaterial({map:eng.t,transparent:true,depthWrite:false}),0,.1215,0,{r:[-PI/2,0,0],fx:1,cs:false});
+const thermal=canvasTex(256,128);const thP=add(barG,new THREE.PlaneGeometry(.36,.17),new THREE.MeshBasicMaterial({map:thermal.t,transparent:true,opacity:0,depthWrite:false,toneMapped:false}),0,.123,0,{r:[-PI/2,0,0],fx:1,cs:false});
+const pourM=std(0xffb040,.2,.4,{emissive:0xff6a00,emissiveIntensity:2});const pour=add(scene,C(.022,.03,.27,12),pourM,2.25,1.01,0,{fx:1,cs:false});
+function inst(n,geo,mat){const m=new THREE.InstancedMesh(geo,mat,n);m.frustumCulled=false;m.visible=false;scene.add(m);return m}
+const gran=inst(96,new THREE.IcosahedronGeometry(.03,0),std(0xffffff,.9,.35));{const c=new THREE.Color();for(let i=0;i<96;i++)gran.setColorAt(i,c.setHex(HC[i%4]))}
+const argP=inst(46,new THREE.SphereGeometry(.045,10,8),new THREE.MeshBasicMaterial({color:0xb39cff,toneMapped:false}));
+const vacP=inst(46,new THREE.SphereGeometry(.04,10,8),new THREE.MeshBasicMaterial({color:0xe8eef8,toneMapped:false}));
+const flowC=new THREE.CatmullRomCurve3([[-5.2,3.7,0],[-5.2,2.7,0],[-2.5,2.7,0],[-.6,2.6,0],[0,1.9,0],[1.0,1.25,0],[2.25,1.25,0],[2.3,.95,0],[4,.95,0],[5.8,.95,0],[7.6,.95,0],[9.3,1.0,0],[9.3,2.05,0]].map(p=>new THREE.Vector3(...p)),false,'catmullrom',.2);
+const flowP=inst(56,new THREE.SphereGeometry(.05,10,8),new THREE.MeshBasicMaterial({color:0xffc24a,toneMapped:false}));
+function pts(n,col,size){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));const p=new THREE.Points(g,new THREE.PointsMaterial({color:col,size,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));p.visible=false;p.frustumCulled=false;scene.add(p);return p}
+const sparks=pts(70,0xffa040,.035),sp=[...Array(70)].map(()=>({x:0,y:-9,z:0,vx:0,vy:0,vz:0,l:0}));
+const mist=pts(90,0x9fdcff,.05),mi=[...Array(90)].map(()=>({x:4+(Math.random()-.5)*1.2,y:.8+Math.random()*.8,z:(Math.random()-.5)*.9,s:.2+Math.random()*.4}));
+/* --- standalone weighing scale (not connected) --- */
+const SX=-5.2,SZ=2.55,SY=1.045;
+for(const sx of[-1,1])for(const sz of[-1,1])add(scene,B(.05,.88,.05),M.frame,SX+sx*.5,.44,SZ+sz*.34);
+add(scene,B(1.1,.05,.8),M.panel,SX,.905,SZ);add(scene,B(1.0,.04,.7),M.frame,SX,.25,SZ);
+add(scene,B(.62,.1,.46),M.dark,SX,.98,SZ);add(scene,B(.5,.02,.36),M.steel,SX,1.035,SZ);
+add(scene,B(.3,.13,.06),M.dark,SX,.99,SZ+.27,{r:[-.3,0,0]});
+const sdisp=canvasTex(256,96);add(scene,new THREE.PlaneGeometry(.26,.095),new THREE.MeshBasicMaterial({map:sdisp.t,toneMapped:false}),SX,1.0,SZ+.302,{r:[-.3,0,0],m:3});
+add(scene,tube([[SX+.3,.98,SZ-.22],[SX+.55,.92,SZ-.34],[SX+.62,.3,SZ-.38],[SX+1.4,.02,SZ-.1]],.012),M.dark,0,0,0,{m:2});
+const bowl=new THREE.Group();scene.add(bowl);bowl.position.set(SX,SY+.078,SZ);
+add(bowl,new THREE.SphereGeometry(.13,28,12,0,PI*2,PI/2,PI/2),std(0xc9ced6,.9,.25,{side:THREE.DoubleSide}),0,0,0,{s:[1,.6,1],fx:1});
+add(bowl,new THREE.TorusGeometry(.13,.008,6,28),M.steel,0,0,0,{r:[PI/2,0,0],fx:1});
+const bowlFillM=std(0xf2c14e,.85,.35);const bowlFill=add(bowl,new THREE.CircleGeometry(.11,24),bowlFillM,0,-.025,0,{r:[-PI/2,0,0],fx:1});
+const arcL=new THREE.Line(new THREE.BufferGeometry().setFromPoints([...Array(32)].map(()=>new THREE.Vector3())),new THREE.LineDashedMaterial({color:0xf0b842,dashSize:.08,gapSize:.06,transparent:true,opacity:.8}));arcL.visible=false;arcL.frustumCulled=false;scene.add(arcL);
+const handP=inst(16,new THREE.IcosahedronGeometry(.028,0),std(0xffffff,.9,.35));{const c=new THREE.Color(1,1,1);for(let j=0;j<16;j++)handP.setColorAt(j,c)}
+/* blueprint edges for roadmap / maker */
+const edgeM=new THREE.LineBasicMaterial({color:0xf0b842,transparent:true,opacity:.42});
+all.forEach(m=>{const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry,28),edgeM);e.position.copy(m.position);e.rotation.copy(m.rotation);e.scale.copy(m.scale);e.visible=false;m.parent.add(e);m.userData.e=e});
+function applyMonth(m){month=m;all.forEach(me=>{const v=m>=4||me.userData.m<=m;me.visible=v;me.userData.e.visible=!v});glassL.forEach(g=>g.visible=m>=1)}
+/* ---------- canvas drawing ---------- */
+function qr(x,X,Y,S,seed){let s=seed;const r=()=>(s=(s*9301+49297)%233280)/233280,n=21,c=S/n;for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(r()>.52)x.fillRect(X+i*c,Y+j*c,c,c);for(const[a,b]of[[0,0],[n-7,0],[0,n-7]]){x.clearRect(X+a*c,Y+b*c,7*c,7*c);x.fillRect(X+a*c,Y+b*c,7*c,7*c);x.clearRect(X+(a+1)*c,Y+(b+1)*c,5*c,5*c);x.fillRect(X+(a+2)*c,Y+(b+2)*c,3*c,3*c)}}
+function drawCert(){const x=cert.x,c=cs();x.fillStyle='#fbf8f1';x.fillRect(0,0,600,800);x.fillStyle='#1b2433';x.fillRect(0,0,600,96);x.fillStyle='#f0b842';x.font='600 34px Barlow Semi Condensed, sans-serif';x.fillText('Composition certificate',34,58);x.fillStyle='#c9cfd8';x.font='18px Barlow, sans-serif';x.fillText('Smart Furnace & Material Analysis System',34,84);
+ const d=new Date(),ds=String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear();
+ const rows=[['Batch no.','Sample-001'],['Date',ds],['Weight',num(c.tot,3)+' g'],['Gold (Au)',num(c.au,2)+' %'],['Copper (Cu)',num(c.cu,2)+' %'],['Silver (Ag)',num(c.ag,2)+' %'],['Others',num(c.ot,2)+' %'],['Fineness',String(c.fin)],['Purity (karat)',c.g]];
+ x.font='24px Barlow, sans-serif';rows.forEach(([a,b],i)=>{const y=150+i*50;x.fillStyle='#5d6676';x.fillText(a,34,y);x.fillStyle='#141a24';x.font='600 24px Barlow, sans-serif';x.fillText(b,250,y);x.font='24px Barlow, sans-serif';x.fillStyle='#e3ddd0';x.fillRect(34,y+16,532,1)});
+ x.fillStyle='#1d7a44';x.font='600 30px Barlow Semi Condensed, sans-serif';x.fillText('Result: '+c.g+' · '+c.fin,34,640);x.fillStyle='#141a24';qr(x,440,600,130,c.fin+7);x.fillStyle='#8a8f99';x.font='17px Barlow, sans-serif';x.fillText('Sample certificate · scan to verify',34,760);cert.t.needsUpdate=true;certDirty=0}
+function drawThermal(){const x=thermal.x,g=x.createRadialGradient(128,64,4,128,64,130);[[0,'#fff6c8'],[.18,'#ffd23a'],[.38,'#ff7a1a'],[.6,'#c2185b'],[.82,'#4a148c'],[1,'#0d0a3a']].forEach(([o,c])=>g.addColorStop(o,c));x.fillStyle=g;x.fillRect(0,0,256,128);thermal.t.needsUpdate=true}drawThermal();
+function drawEng(p){const x=eng.x,c=cs(),W=512,H=256;x.clearRect(0,0,W,H);x.save();x.beginPath();x.rect(0,0,W*p,H);x.clip();x.fillStyle='rgba(70,44,8,.88)';x.strokeStyle='rgba(70,44,8,.88)';
+ x.font='700 64px Barlow Semi Condensed, sans-serif';x.fillText(c.fin+' '+c.g,30,92);x.font='600 30px Barlow, sans-serif';x.fillText('SN VK0363-0001',30,150);x.font='26px Barlow, sans-serif';x.fillText(num(c.tot,3)+' g · Au '+num(c.au,2)+'%',30,200);
+ qr(x,376,40,108,c.fin+7);
+ if(logoImg){const s=96,iw=logoImg.width,ih=logoImg.height,k=s/Math.max(iw,ih);x.globalAlpha=.85;x.drawImage(logoImg,268+(s-iw*k)/2,128+(s-ih*k)/2,iw*k,ih*k);x.globalAlpha=1}else{x.lineWidth=6;x.beginPath();x.arc(316,184,38,0,PI*2);x.stroke();x.beginPath();x.moveTo(296,200);x.lineTo(316,160);x.lineTo(336,200);x.closePath();x.fill()}
+ x.restore();eng.t.needsUpdate=true}
+function drawFD(){const x=fdisp.x;x.fillStyle='#071018';x.fillRect(0,0,256,96);x.fillStyle='#ff9a3a';x.font='600 46px Barlow Semi Condensed, sans-serif';x.fillText(T(fc),14,62);x.fillStyle='#7f8a99';x.font='18px Barlow, sans-serif';x.fillText('Furnace',14,86);fdisp.t.needsUpdate=true}
+function drawHMI(){const x=hmi.x,W=640,H=400,s=ST[cur],c=cs();x.fillStyle='#0a0f15';x.fillRect(0,0,W,H);x.fillStyle='#121a24';x.fillRect(0,0,W,48);x.fillStyle='#f0b842';x.font='600 24px Barlow Semi Condensed, sans-serif';x.fillText('Smart Furnace System',18,32);x.fillStyle='#7f8a99';x.font='18px Barlow, sans-serif';x.fillText('°C · K · °F    '+unit,470,31);
+ const box=(X,Y,w,h,on)=>{x.fillStyle=on?'#3a2a08':'#151d28';x.fillRect(X,Y,w,h);x.strokeStyle=on?'#f0b842':'#2a3442';x.lineWidth=2;x.strokeRect(X+1,Y+1,w-2,h-2)};
+ const txt=(t,X,Y,f,col)=>{x.font=f;x.fillStyle=col||'#e6e9ee';x.fillText(t,X,Y)};
+ if(s.road&&month===3){x.font='20px monospace';['void setup(){','  initThermocouples();','  initLoadCells(4);','  hmi.begin(WIFI|USB);','}','void loop(){','  pid.update(zoneTemp());','  logToCloud();','}'].forEach((l,i)=>{x.fillStyle=i%3?'#9fd8ff':'#f0b842';x.fillText(l,30,90+i*32)});txt('ESP32 firmware · build OK',30,384,'18px Barlow','#5ad17a')}
+ else if(s.hmi==='j'){const j=jStep;txt('Step '+(j+1)+' of 5 · '+JOUR[j][0],18,82,'600 22px Barlow','#ffffff');
+  if(j===0){['°C','K','°F'].forEach((u,i)=>{box(18+i*110,104,96,54,(unit==='C'?0:unit==='K'?1:2)===i);txt(u,52+i*110,140,'600 24px Barlow')});box(18,180,290,90);txt('Preheat',34,212,'18px Barlow','#7f8a99');txt(TR(300,800),34,252,'600 26px Barlow','#ff9a3a');box(330,180,290,90,1);txt('Gold processing',346,212,'18px Barlow','#7f8a99');txt(TR(1064.18,1264.18),346,252,'600 26px Barlow','#ff9a3a')}
+  if(j===1){box(18,110,290,170,1);txt('Mode 1',36,150,'18px Barlow','#f0b842');txt('Laser engraving',36,190,'600 28px Barlow');txt('Shape orientation & selection',36,230,'18px Barlow','#7f8a99');box(330,110,290,170);txt('Mode 2',348,150,'18px Barlow','#7f8a99');txt('Thermal imaging',348,190,'600 28px Barlow');txt('Capture & monitoring',348,230,'18px Barlow','#7f8a99')}
+  if(j===2){box(18,104,290,64);txt('Total weight',32,128,'16px Barlow','#7f8a99');txt(num(c.tot,3)+' g',32,158,'600 24px Barlow');['Gold','Copper','Other elements'].forEach((e,i)=>{box(18+i*204,186,190,52,i===0);txt(e,34+i*204,220,'600 20px Barlow')});box(18,256,602,110,1);txt('AI estimate',36,290,'18px Barlow','#f0b842');txt('Au '+num(c.au,2)+' % → '+c.g+' ('+c.fin+')',36,340,'600 34px Barlow')}
+  if(j===3){x.drawImage(thermal.c,18,100,330,200);txt('Thermal capture',18,330,'18px Barlow','#7f8a99');box(370,110,250,80,1);txt('Wi‑Fi upload',390,160,'600 24px Barlow');box(370,210,250,80);txt('USB / pendrive',390,260,'600 24px Barlow')}
+  if(j===4){x.drawImage(cert.c,18,92,210,280);txt('Certificate ready',250,140,'600 28px Barlow','#5ad17a');txt(num(c.tot,3)+' g · '+c.g,250,184,'22px Barlow');txt('PDF · QR verification',250,222,'20px Barlow','#7f8a99');txt('Batch tracking',250,256,'20px Barlow','#7f8a99')}}
+ else{txt(T(fc),18,140,'700 72px Barlow Semi Condensed','#ff9a3a');txt(s.heat?'Zone '+(hz+1)+' · '+zoneName[hz]:'Furnace temperature',18,178,'20px Barlow','#7f8a99');
+  let a=-PI/2;[['au','#f2c14e'],['cu','#c9733a'],['ag','#c9ced6'],['ot','#8a8f99']].forEach(([k,col])=>{const e=a+c[k]/100*PI*2;x.beginPath();x.strokeStyle=col;x.lineWidth=26;x.arc(500,150,70,a,e);x.stroke();a=e});txt(c.g,474,160,'600 28px Barlow');
+  [['Vacuum','#5ad17a'],['Argon','#a28cff'],['Laser','#f0b842'],['Logging','#6cc8ff']].forEach(([t,col],i)=>{box(18+i*152,260,138,60);x.fillStyle=col;x.beginPath();x.arc(40+i*152,290,7,0,PI*2);x.fill();txt(t,56+i*152,297,'20px Barlow')});txt('Mode: '+(s.id==='engraving'?'laser engraving':'thermal image processing'),18,370,'18px Barlow','#7f8a99')}
+ hmi.t.needsUpdate=true}
+/* ---------- camera ---------- */
+const camPos=V(10.5,6.2,10.5),camLook=V(.6,1.7,0),tPos=V(10.5,6.2,10.5),tLook=V(.6,1.7,0),Yax=V(0,1,0),off=V(0,0,0),tmp=V(0,0,0);
+var tyaw=0,tpitch=0,tzoom=1;let yaw=0,pitch=0,zoom=1;
+const cv=$('#c'),ptrs=new Map();let pd=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);stopPlay()});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const [px,py]=ptrs.get(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptrs.size===1){tyaw-=(e.clientX-px)*.006;tpitch=clamp(tpitch+(e.clientY-py)*.004,-.45,.7)}else if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)tzoom=clamp(tzoom*pd/d,.45,2);pd=d}});
+const up=e=>{ptrs.delete(e.pointerId);pd=0};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();tzoom=clamp(tzoom*(1+e.deltaY*.001),.45,2)},{passive:false});
+let W=1,H=1,aspF=1;
+function resize(){const v=$('#view');W=v.clientWidth;H=v.clientHeight;R.setSize(W,H,false);cam.aspect=W/H;const pr=innerWidth>=900&&!document.body.classList.contains('nonotes')?panel.getBoundingClientRect().right:0;
+ if(pr>0)cam.setViewOffset(W,H,-pr/2,20,W,H);else cam.clearViewOffset();cam.updateProjectionMatrix();const ea=(W-pr)/H;aspF=clamp(1.5/ea,1,2.1)}
+new ResizeObserver(resize).observe($('#view'));addEventListener('resize',resize);
+/* ---------- labels ---------- */
+function setLabels(list){labWrap.innerHTML='';labs=list.map(([p,t,s,l,d,cl],j)=>{const el=document.createElement('div');el.className='lab'+(l?' l':'')+(d?' d':'')+(cl?' '+cl:'');const i=document.createElement('i'),sp=document.createElement('span'),b=document.createElement('b');b.textContent=t;sp.append(b);let em=null;if(s){em=document.createElement('em');sp.append(em);em.textContent=typeof s==='function'?s():s}el.append(i,sp);labWrap.append(el);return{el,p,s,em,g:null}})}
+function markerLabels(list,kind){labWrap.innerHTML='';labs=list.map((h,j)=>{const el=document.createElement('div');el.className='lab mk';el.tabIndex=0;el.setAttribute('role','button');const i=document.createElement('i');i.textContent=j+1;const sp=document.createElement('span'),b=document.createElement('b');b.textContent=h[0];sp.append(b);el.append(i,sp);el.addEventListener('click',()=>setFocus(j));el.addEventListener('keydown',e=>{if(e.key==='Enter')setFocus(j)});labWrap.append(el);return{el,p:h[kind==='h'?3:2]}})}
+const lv=V(0,0,0);bowlW=V(-5.2,1.12,2.55);
+function placeLabels(){for(const L of labs){let p=L.p;if(typeof p==='function')p=p();else if(Array.isArray(p)){p=lv.set(...p)}if(L.g)p=lv.copy(p).add(G[L.g].position);if(!p){L.el.style.opacity=0;continue}tmp.copy(p).project(cam);const vis=tmp.z<1&&Math.abs(tmp.x)<1.1&&Math.abs(tmp.y)<1.1;L.el.style.opacity=vis?1:0;L.el.style.transform=`translate(${(tmp.x*.5+.5)*W}px,${(-tmp.y*.5+.5)*H}px)`;if(L.em&&typeof L.s==='function')L.em.textContent=L.s()}}
+/* ---------- stage enter ---------- */
+let S={spread:0,layer:0},arcI=-1,fc=25,hz=0,jStep=0,lastMonth=-1,mkPhase=-1,barT=25;
+const barPos={mold:[2.25,.86,0],cool:[4,.77,0],an:[5.8,.77,0],las:[7.6,.77,0],out:[9.3,.92,0]};
+enterStage=s=>{arcI=-1;
+ tPos.set(...s.cam);tLook.set(...s.look);
+ if(s.mk)markerLabels(s.mk==='h'?HAZ:RISK,s.mk);else if(s.labels){const L=s.labels();if(s.id==='problem'){setLabels(L.map(x=>[x[1],x[2]]));labs.forEach((l,j)=>l.g=L[j][0])}else setLabels(L)}else setLabels([]);
+ applyMonth(s.road?1:s.maker?0:5);lastMonth=-1;mkPhase=-1;
+ if(s.bar==='cast'){barT=1264.18}else if(s.bar==='cool'){barT=1200}else if(s.bar)barT=30;
+ if(s.bar){const p=barPos[s.bar==='cast'?'mold':s.bar==='cool'?'mold':s.bar];barG.position.set(...p)}
+ if(s.bar==='las')drawEng(0);else drawEng(1);
+ certP.scale.setScalar(s.id==='certification'?.01:1);
+};
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(now){const dt=clamp((now-last)/1000,0,.05);last=now;lt+=dt;const s=ST[cur];if(!s){requestAnimationFrame(frame);return}const t=now/1000;
+ if(playing&&lt>s.dur)go(cur+1);
+ const k=1-Math.exp(-dt*(reduce?9:2.4));
+ /* camera */
+ let lp=tLook,pp=tPos;if(s.mk&&focus!=null){const h=(s.mk==='h'?HAZ:RISK)[focus],fp=h[s.mk==='h'?3:2];lp=tmp.set(...fp);off.copy(tPos).sub(tLook).normalize().multiplyScalar(4.6);pp=off.add(lp)}
+ camLook.lerp(lp,k);camPos.lerp(pp,k);yaw+=(tyaw-yaw)*k*1.6;pitch+=(tpitch-pitch)*k*1.6;zoom+=(tzoom-zoom)*k*1.6;
+ const sway=reduce?0:(s.orbit?t*.12:Math.sin(t*.16)*.05);
+ off.copy(camPos).sub(camLook).multiplyScalar(aspF*zoom).applyAxisAngle(Yax,yaw+sway);tmp.crossVectors(off,Yax).normalize();off.applyAxisAngle(tmp,-pitch);if(off.y+camLook.y<.4)off.y=.4-camLook.y;
+ cam.position.copy(camLook).add(off);cam.lookAt(camLook);
+ /* spread for problem stage */
+ const spT=s.id==='problem'?((lt%12)<6?1:0):0;S.spread+=(spT-S.spread)*k*1.2;for(const g in G){G[g].position.x=SPX[g]*S.spread;G[g].position.y=Math.sin(SPX[g]*2)*.25*S.spread;G[g].rotation.y=SPX[g]*.05*S.spread}
+ if(s.id==='problem'){const tg=$('#ptag');if(tg){const sep=spT>0;tg.className='tag'+(sep?'':' ok');tg.textContent=sep?'Today: separate stations':'Our system: one unified line'}labs.forEach(l=>{const b=l.el.querySelector('b');if(b&&!b.dataset.o)b.dataset.o=b.textContent;if(b)b.textContent=(spT>0?'Separate: ':'')+b.dataset.o})}
+ /* chamber layers */
+ const lyT=s.layers?1:0;S.layer+=(lyT-S.layer)*k*1.3;shellG.visible=S.layer<.5;layG.visible=S.layer>=.02;layers.forEach((g,i)=>g.position.y=1.9+(5-i)*.3*sm(clamp(S.layer*1.15-.1,0,1)));
+ /* furnace temperature */
+ let tgt=s.tc!=null?s.tc:(s.heat?0:25);if(s.heat){const h=heatAt(lt);tgt=h.c;hz=h.z;fc=h.c}else if(s.id==='atmosphere'){tgt=lerp(25,300,clamp(lt/8,0,1));fc+=(tgt-fc)*k}else fc+=(tgt-fc)*k*.8;
+ const g=clamp((fc-420)/850,0,1);meltM.emissiveIntensity=g*2.4;meltM.emissive.setRGB(1,.25+g*.45,g*.12);fl.intensity=g*3.2;M.amber.emissiveIntensity=g*.9;
+ coilM.forEach((m,i)=>{const on=s.heat?(i===hz?1:i<hz?.35:.08):g*.4;m.emissiveIntensity+=((on*1.6)-m.emissiveIntensity)*k*2});
+ /* stack light */
+ stack.forEach((m,i)=>m.material.emissiveIntensity=(i===(s.mk?0:s.heat||fc>600?1:2)?1.6+Math.sin(t*5)*.4:.12));
+ /* granules */
+ const gOn=!!s.gran&&S.spread<.05;gran.visible=gOn;if(gOn){const o=new THREE.Object3D();for(let i=0;i<96;i++){const h=i%4,u=((i*.6180339)%1+t*.11)%1,jz=((i*.37)%1-.5)*.24,jx=((i*.71)%1-.5)*.1;if(u<.2){o.position.set(HX[h]+jx,lerp(3.02,2.64,sm(u/.2)),jz*.3)}else{const v=(u-.2)/.8,x=lerp(HX[h],-1.05,v);o.position.set(x+jx,2.64,jz)}o.rotation.set(u*20,i,u*13);o.scale.setScalar(o.position.x>-1.12?0:1);o.updateMatrix();gran.setMatrixAt(i,o.matrix)}gran.instanceMatrix.needsUpdate=true}
+ /* gas */
+ const ac=lt%9,vOn=s.gas&&ac<4,aOn=s.gas&&ac>=4;vacP.visible=!!vOn;argP.visible=!!aOn;
+ if(s.gas){const o=new THREE.Object3D();for(let i=0;i<46;i++){const u=((i/46)+t*.3)%1;(vOn?vacC:argC).getPointAt(vOn?1-u:u,o.position);o.updateMatrix();(vOn?vacP:argP).setMatrixAt(i,o.matrix)}(vOn?vacP:argP).instanceMatrix.needsUpdate=true;
+  const z0=$('#g0'),z1=$('#g1'),o2=$('#o2');if(z0){z0.classList.toggle('on',vOn);z1.classList.toggle('on',aOn);const lvl=vOn?1-ac/4*.7:Math.max(.04,.3-(ac-4)/5*.26);o2.style.width=(lvl*100)+'%';$('#o2t').textContent=lvl>.5?'High':lvl>.15?'Falling':'Low'}}
+ /* flow */
+ flowP.visible=!!s.flow;if(s.flow){const o=new THREE.Object3D();for(let i=0;i<56;i++){const u=((i/56)+t*.045)%1;flowC.getPointAt(u,o.position);o.scale.setScalar(.6+.4*Math.sin(u*40+t*3));o.updateMatrix();flowP.setMatrixAt(i,o.matrix)}flowP.instanceMatrix.needsUpdate=true}
+/* manual transfer: scale -> hopper */
+ {const hOn=!!s.hand&&S.spread<.05;bowl.visible=!s.road&&!s.maker;const KS=['au','cu','ag','ot'],NM=['Gold','Copper','Silver','Other'];
+ tmp.set(SX,SY+.078,SZ);let tip=0,full=1;scaleTxt='0.000 g';arcL.visible=hOn;handP.visible=false;
+ if(hOn){const i=Math.floor(lt/4.5)%4,u=lt%4.5,w=comp[KS[i]],p0=tmp.clone(),hp=new THREE.Vector3(HX[i],4.72,.12);bowlFillM.color.setHex(HC[i]);
+  if(i!==arcI){arcI=i;const a=arcL.geometry.attributes.position;for(let j=0;j<32;j++){const q=j/31;a.setXYZ(j,lerp(p0.x,hp.x,q),lerp(p0.y,hp.y,q)+Math.sin(PI*q)*.45,lerp(p0.z,hp.z,q))}a.needsUpdate=true;arcL.computeLineDistances()}
+  if(u<1.4){scaleTxt=NM[i]+' · '+num(w*sm(clamp(u,0,1)),3)+' g'}
+  else if(u<2.8){const q=sm((u-1.4)/1.4);tmp.set(lerp(p0.x,hp.x,q),lerp(p0.y,hp.y,q)+Math.sin(PI*q)*.45,lerp(p0.z,hp.z,q))}
+  else if(u<3.6){tmp.copy(hp);const q=clamp((u-2.8)/.8,0,1);tip=sm(clamp(q*2,0,1))*1.9;full=1-q;handP.visible=q<.97;const o=new THREE.Object3D();for(let j=0;j<16;j++){const f=((j/16)+u*2.2)%1;o.position.set(HX[i]-.06+Math.sin(j)*.04,lerp(4.62,3.9,f),.08+Math.cos(j*3)*.04);o.updateMatrix();handP.setMatrixAt(j,o.matrix);handP.setColorAt(j,bowlFillM.color)}handP.instanceMatrix.needsUpdate=true;if(handP.instanceColor)handP.instanceColor.needsUpdate=true}
+  else{const q=sm((u-3.6)/.9);tmp.set(lerp(hp.x,p0.x,q),lerp(hp.y,p0.y,q)+Math.sin(PI*q)*.8,lerp(hp.z,p0.z,q));full=0}
+  panel.querySelectorAll('#calc label').forEach((l,j)=>l.classList.toggle('on',j===i))}
+ if(hOn)bowl.position.copy(tmp);else bowl.position.lerp(tmp,k);bowl.rotation.z=-tip;bowlFill.visible=full>.05;bowlFill.scale.setScalar(Math.max(.05,full));bowlW.copy(bowl.position)}
+ /* product bar */
+ const bm=s.bar;barG.visible=!!bm&&!s.road&&!s.maker;pour.visible=false;let fill=1;
+ if(bm==='cast'){fill=clamp((lt-.6)/3.2,0,1);pour.visible=lt>.4&&fill<1;barT=1264.18;barG.position.set(...barPos.mold)}
+ else if(bm==='cool'){const mv=sm(clamp(lt/2.2,0,1));barG.position.set(lerp(2.25,4,mv),lerp(.86,.77,mv),0);barT=lerp(barT,30,dt*.42)}
+ else if(bm){const p=barPos[bm];tmp.set(...p);barG.position.lerp(tmp,k*1.5);barT+=(30-barT)*k}
+ bar.scale.y=.12*Math.max(.02,fill);bar.position.y=.06*Math.max(.02,fill);engP.visible=thP.visible=fill>=1;
+ const bg=clamp((barT-420)/800,0,1);barM.emissiveIntensity=bg*2.2;barM.emissive.setRGB(1,.25+bg*.4,bg*.1);hotM.emissiveIntensity=(bm==='cast'?clamp(fill*2,0,1):bm==='cool'?bg:0)*2;
+ coin.scale.y=ring.scale.z=bm==='cast'?Math.max(.02,fill):1;coin.visible=ring.visible=!!bm&&(bm!=='cast'||lt>1);
+ thP.material.opacity=bm==='an'?.45+.4*Math.sin(t*2):0;scanM.opacity=bm==='an'?.18+.12*Math.sin(t*6):0;scan.position.x=5.65+(bm==='an'?Math.sin(t*1.3)*.12:0);
+ /* laser */
+ let ep=bm==='las'?clamp((lt-.8)/5,0,1):1;const firing=bm==='las'&&lt>.8&&ep<1;beamM.opacity=firing?.75+.25*Math.random():0;
+ if(bm==='las'){const bx=7.6-.16+ep*.32,bz=Math.sin(lt*30)*.06;head.position.x=bx-7.6+7.6;head.position.z=bz;if(firing)drawEng(ep);else if(lt%1<dt)drawEng(ep)}else{head.position.set(7.6,0,0)}
+ sparks.visible=bm==='las';if(bm==='las'){const a=sparks.geometry.attributes.position;sp.forEach((q,i)=>{if(q.l<=0&&firing){q.x=head.position.x+D.position.x;q.y=.9;q.z=head.position.z;q.vx=(Math.random()-.5)*1.2;q.vy=Math.random()*1.4+.3;q.vz=(Math.random()-.5)*1.2;q.l=.3+Math.random()*.4}if(q.l>0){q.l-=dt;q.vy-=4*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt}else q.y=-9;a.setXYZ(i,q.x,q.y,q.z)});a.needsUpdate=true}
+ /* cooling mist & fans */
+ const cOn=bm==='cool';mist.visible=cOn;fans.forEach(f=>f.rotation.y+=dt*(cOn?14:1.5));if(cOn){const a=mist.geometry.attributes.position;mi.forEach((q,i)=>{q.y-=q.s*dt;if(q.y<.8)q.y=1.62;a.setXYZ(i,q.x,q.y,q.z)});a.needsUpdate=true}
+ /* certificate */
+ if(certDirty)drawCert();certP.visible=!!s.cert&&!s.road&&!s.maker;if(s.id==='certification'){const e=sm(clamp((lt-.5)/1.6,0,1));certP.scale.setScalar(Math.max(.01,e));certP.position.y=lerp(1.0,2.05,e)}else{certP.position.y=2.05}certP.rotation.y=Math.sin(t*.6)*.25;
+ /* roadmap & maker */
+ if(s.road){const m=monthPin||1+Math.floor((lt%14)/3.5);if(m!==lastMonth){lastMonth=m;applyMonth(m);panel.querySelectorAll('#months button').forEach(b=>b.classList.toggle('on',+b.dataset.m===m));
+   setLabels(m===4?[[[0,3.5,0],'Temperature control tested','',0,0,'ok'],[[-5.2,1.35,2.55],'Scale accuracy verified','',1,0,'ok'],[[6.7,2.3,0],'Analysis & laser checked','',0,1,'ok'],[[6.7,3.0,-1.45],'Safety & performance validated','',1,0,'ok']]:m===2?[[[6.7,1.9,-1.15],'Controller & PCBs'],[[-.3,1.9,.3],'Induction coil wiring','',1]]:m===3?[[[6.7,2.55,-1.15],'Firmware & HMI']]:[[[0,3.4,0],'Machined parts'],[[-5.2,4.6,0],'Sub-frames']])}}
+ if(s.maker){const ph=Math.floor(lt/4.5)%2;if(ph!==mkPhase){mkPhase=ph;applyMonth(ph?5:0);const a=$('#mk0'),b=$('#mk1');if(a){a.classList.toggle('on',!ph);b.classList.toggle('on',!!ph)}}}
+ /* journey */
+ if(s.hmi==='j'){jStep=jPin>=0?jPin:Math.floor(lt/3)%5;panel.querySelectorAll('#jsteps li').forEach((li,i)=>li.classList.toggle('on',i===jStep))}
+ /* HUD (10 Hz) */
+ if(now-hudT>100){hudT=now;drawHMI();drawFD();{const x=sdisp.x,pp=scaleTxt.split(' · ');x.fillStyle='#0b1a10';x.fillRect(0,0,256,96);x.fillStyle='#7dff9a';x.font='600 36px Barlow Semi Condensed, sans-serif';x.fillText(pp[pp.length-1],12,50);x.fillStyle='#5f9a6c';x.font='18px Barlow, sans-serif';x.fillText(pp.length>1?pp[0]:'Standalone scale',12,82);sdisp.t.needsUpdate=true}
+  if(s.heat){const b=$('#tbig');if(b){b.textContent=T(fc,fc>1000?2:0);$('#gi').style.left=clamp(fc/1300*100,0,100)+'%';for(let i=0;i<4;i++)$('#z'+i).classList.toggle('on',i===hz)}}
+  if(bm==='cast'){const f=$('#fill');if(f){f.style.width=fill*100+'%';$('#fillt').textContent=Math.round(fill*100)+' %'}}
+  if(bm==='cool'){const b=$('#bt');if(b){b.textContent=T(barT);$('#btb').style.width=clamp(barT/1264.18*100,2,100)+'%'}}
+  if(bm==='an'){const c=cs(),e=sm(clamp(lt/3,0,1));['au','cu','ag','ot'].forEach(k=>{const el=$('#x-'+k);if(el){el.style.width=c[k]*e+'%';$('#xo-'+k).textContent=num(c[k]*e,2)+' %'}});const kt=$('#x-kt');if(kt){kt.textContent=e<1?'Scanning…':c.g+' · '+c.fin;$('#x-df').textContent=e<1?'Scanning…':'None found'}}}
+ placeLabels();R.render(scene,cam);requestAnimationFrame(frame)}
+resize();requestAnimationFrame(frame);
+}
+/* ---------- start ---------- */
+const startI=Math.max(0,ST.findIndex(s=>'#'+s.id===location.hash));
+go(startI,true);
+addEventListener('hashchange',()=>{const i=ST.findIndex(s=>'#'+s.id===location.hash);if(i>=0&&i!==cur)go(i,true)});
+if(!ok)addEventListener('keydown',()=>{});
+}
+</script>
+</body>
+</html>
