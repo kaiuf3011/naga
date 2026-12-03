@@ -314,9 +314,15 @@ const A=G.A;platform(A,-7.3,-1.3);
 const HX=[-6.4,-5.6,-4.8,-4.0],HC=[0xf2c14e,0xc9733a,0xc9ced6,0x8a8f99];
 for(const x of[-6.85,-3.55])for(const z of[-.36,.36])add(A,B(.08,3.1-Y0,.08),M.frame,x,(3.1+Y0)/2,z);
 add(A,B(3.5,.06,.06),M.frame,-5.2,3.1,.36);add(A,B(3.5,.06,.06),M.frame,-5.2,3.1,-.36);
-HX.forEach((x,i)=>{add(A,C(.3,.3,.7,40,true),M.shell,x,4.05,0);add(A,new THREE.TorusGeometry(.3,.022,8,40),M.dark,x,4.4,0,{r:[PI/2,0,0]});add(A,new THREE.CircleGeometry(.29,32),std(HC[i],.7,.5),x,3.86,0,{r:[-PI/2,0,0]});add(A,C(.3,.07,.45,40),M.steel,x,3.475,0);add(A,C(.055,.055,.22,16),M.dark,x,3.15,0);
- add(A,C(.305,.305,.12,40),std(HC[i],.85,.32),x,3.92,0);add(A,B(.66,.03,.66),M.frame,x,3.235,0);
- add(A,B(.12,.08,.02),std(0x223344,.3,.4,{emissive:0x1a6fb0,emissiveIntensity:.6}),x,4.2,.31,{m:2})});
+HX.forEach((x,i)=>{const q={r:[0,PI/4,0]},sq=std(0x9aa1ab,.9,.3,{side:THREE.DoubleSide});
+ add(A,C(.36,.36,.7,4,true),sq,x,4.05,0,q);                                   /* square hopper body, open top */
+ add(A,C(.38,.38,.04,4,true),std(0x1c1f25,.6,.5,{side:THREE.DoubleSide}),x,4.41,0,q);   /* square rim */
+ add(A,new THREE.PlaneGeometry(.49,.49),std(HC[i],.7,.5),x,3.86,0,{r:[-PI/2,0,0]});   /* material inside */
+ add(A,C(.36,.09,.45,4),M.steel,x,3.475,0,q);                                 /* square funnel */
+ add(A,B(.09,.22,.09),M.dark,x,3.15,0);                                       /* outlet valve */
+ add(A,C(.366,.366,.12,4,true),std(HC[i],.85,.32,{side:THREE.DoubleSide}),x,3.92,0,q); /* colour band */
+ add(A,B(.66,.03,.66),M.frame,x,3.235,0);
+ add(A,B(.12,.08,.02),std(0x223344,.3,.4,{emissive:0x1a6fb0,emissiveIntensity:.6}),x,4.2,.27,{m:2})});
 add(A,B(5.9,.06,.42),M.belt,-3.95,2.57,0);for(const z of[-.24,.24])add(A,B(5.9,.08,.04),M.frame,-3.95,2.6,z);
 add(A,B(5.9,.36,.56),M.glass,-3.95,2.78,0);
 for(const x of[-6.75,-5.2,-3.6,-2.1])for(const z of[-.22,.22])add(A,B(.06,2.54-Y0,.06),M.frame,x,(2.54+Y0)/2,z);
