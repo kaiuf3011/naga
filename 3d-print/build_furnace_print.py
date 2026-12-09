@@ -147,19 +147,31 @@ def part1():
     for z in (-0.36, 0.36): p.box(3.5, 0.08, 0.06, -5.2, 3.18, z)
     for x in (-6.0, -5.2, -4.4):                          # mid posts: rails never span more than ~24 mm
         for z in (-0.36, 0.36): p.box(0.08, 3.2 - Y0, 0.08, x, (3.2 + Y0) / 2, z)
+    holes = Part('holes'); p.cuts = [holes]
     for x in HX:
-        p.cyl(0.3, 0.3, 0.7, x, 4.05, 0)                 # hopper body
-        p.cyl(0.325, 0.325, 0.05, x, 4.4, 0, seg=48)     # rim lip
-        p.cyl(0.31, 0.31, 0.12, x, 3.92, 0)              # colour band (raised)
-        p.cyl(0.3, 0.07, 0.52, x, 3.45, 0)               # cone (overlaps plate)
-        p.cyl(0.055, 0.055, 0.66, x, 2.92, 0)            # outlet chute, rests on the belt
-        p.box(0.66, 0.05, 0.78, x, 3.235, 0)             # hopper plate (rests on both rails)
-        p.box(0.12, 0.08, 0.04, x, 4.2, 0.31)            # RFID tag
+        p.box(0.51, 0.7, 0.51, x, 4.05, 0)                # square hopper body
+        p.box(0.56, 0.05, 0.56, x, 4.4, 0)                # square rim lip
+        p.box(0.53, 0.12, 0.53, x, 3.92, 0)               # colour band (raised)
+        p.cyl(0.36, 0.09, 0.52, x, 3.45, 0, seg=4, ry=PI / 4)   # square funnel (overlaps plate)
+        p.box(0.11, 0.66, 0.11, x, 2.92, 0)               # outlet chute, rests on the belt
+        p.box(0.66, 0.05, 0.78, x, 3.235, 0)              # hopper plate (rests on both rails)
+        p.box(0.12, 0.08, 0.04, x, 4.2, 0.27)             # RFID tag
+        holes.box(0.41, 0.72, 0.41, x, 4.16, 0)           # feed hole: open top, 1.5 mm walls, 19 mm deep
     p.box(5.57, 0.06, 0.42, -4.115, 2.57, 0)             # conveyor belt (ends 0.9 mm before part 2's collar)
-    for z in (-0.24, 0.24): p.box(5.57, 0.08, 0.05, -4.115, 2.6, z)
+    for z in (-0.24, 0.24): p.box(5.57, 0.11, 0.05, -4.115, 2.585, z)   # rails sink into the cabinet top
     for x in (-6.75, -6.0, -5.2, -4.4, -3.6, -2.85, -2.1, -1.45):
         for z in (-0.22, 0.22): p.box(0.07, 2.54 - Y0, 0.07, x, (2.54 + Y0) / 2, z)
     p.cyl(0.05, 0.05, 0.46, -6.9, 2.57, 0, axis='z')
+    # stand cover: sheet-metal cabinet around the legs; the conveyor now rests on its top
+    cx, cw, ch = -4.175, 5.55, 2.55 - Y0
+    p.box(cw, ch, 0.84, cx, (2.55 + Y0) / 2, 0)
+    grooves = Part('grooves'); p.cuts.append(grooves)
+    for z in (0.42, -0.42):
+        for k in range(1, 5): grooves.box(0.03, ch - 0.16, 0.04, cx - cw / 2 + k * cw / 5, (2.55 + Y0) / 2, z)   # door seams
+        for k in range(5):
+            dx = cx - cw / 2 + (k + 0.5) * cw / 5
+            for v in range(4): grooves.box(0.5, 0.03, 0.04, dx - 0.1, 2.25 - v * 0.08, z)                       # vent slots
+            p.box(0.04, 0.16, 0.05, dx + 0.42, (2.55 + Y0) / 2 + 0.1, z)                                         # door handle
     return p
 
 def part1_scale():                                       # standalone weighing scale - NOT connected to the line
@@ -257,13 +269,28 @@ def part3():
     p.cyl(0.1, 0.1, 0.05, 2.25, 0.93, 0.3)               # coin
     p.torus(0.085, 0.028, 2.25, 0.93, -0.3)              # ring
     # cooling chamber (open frame + roof so fans have support)
-    p.frame_box(4, 1.14, 0, 1.42, 1.02, 1.12)
-    p.box(1.46, 0.05, 1.16, 4, 1.66, 0)
-    for x in (3.65, 4.35): p.cyl(0.24, 0.24, 0.08, x, 1.72, 0); p.cyl(0.05, 0.05, 0.05, x, 1.78, 0, seg=16)
+    p.frame_box(3.55, 1.14, 0, 1.17, 1.02, 1.12)
+    p.box(1.21, 0.05, 1.16, 3.55, 1.66, 0)
+    for x in (3.3, 3.8): p.cyl(0.235, 0.235, 0.08, x, 1.72, 0); p.cyl(0.05, 0.05, 0.05, x, 1.78, 0, seg=16)
     p.box(0.8, 0.8, 0.5, 2.6, Y0 + 0.4, -1.4)            # purification & recirculation tank
     for x in (3.15, 3.35): p.cyl(0.08, 0.08, 0.6, x, Y0 + 0.3, -1.4, seg=20)
-    p.tube([(2.95, 1.2, -1.4), (3.53, 1.53, -1.13), (4.0, 1.51, -0.58)], 0.041)
-    p.box(0.06, 1.5 - Y0, 0.06, 3.53, (1.5 + Y0) / 2, -1.13)  # pipe support
+    p.tube([(2.95, 1.2, -1.4), (3.3, 1.53, -1.13), (3.55, 1.51, -0.58)], 0.041)
+    p.box(0.06, 1.5 - Y0, 0.06, 3.3, (1.5 + Y0) / 2, -1.13)  # pipe support
+    # polishing chamber: closed box, recessed viewing window with buffing wheel, conveyor slots
+    bx = Part('polbox'); bx.box(0.66, 1.0, 1.0, 4.62, 1.14, 0)
+    ob = bm_obj(bx.bm, 'polbox')
+    for mk in (lambda c: c.box(0.34, 0.58, 0.24, 4.62, 1.11, 0.5),          # window recess, 3.6 mm deep
+               lambda c: c.box(0.08, 0.17, 0.6, 4.29, 0.865, 0),            # conveyor slot in
+               lambda c: c.box(0.08, 0.17, 0.6, 4.95, 0.865, 0)):           # conveyor slot out
+        cut = Part('c'); mk(cut); boolean(ob, cut.bm, 'DIFFERENCE')
+    p.bm.from_mesh(ob.data); me = ob.data; bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
+    p.box(0.7, 0.05, 1.04, 4.62, 1.665, 0)                              # roof
+    p.cyl(0.14, 0.14, 0.1, 4.62, 1.09, 0.41, axis='z', seg=40)          # buffing wheel in the window
+    p.cyl(0.04, 0.04, 0.14, 4.62, 1.09, 0.43, axis='z', seg=16)          # wheel hub
+    p.box(0.3, 0.08, 0.1, 4.62, 0.85, 0.41)                             # bar under the wheel
+    p.box(0.2, 0.08, 0.03, 4.62, 1.55, 0.51)                             # name plate
+    p.cyl(0.035, 0.035, 0.04, 4.86, 1.55, 0.51, axis='z', seg=14)        # status light
+    p.tube([(4.62, 1.66, 0.0), (4.62, 1.95, -0.2), (4.62, 1.9, -0.62), (4.62, 1.25, -0.76), (4.62, 0.66, -0.76)], 0.05)  # dust extraction to base
     return p
 
 # ======================= PART 4: analysis, laser, output, HMI =======================
@@ -346,6 +373,7 @@ def build():
         inner = Part('i'); inner.box(0.1, 0.1, 0.1, (p.x0 + p.x1) / 2, 0.2, -0.45)
         boolean(ob, inner.bm, 'UNION')                  # resolves all overlaps into one watertight solid
         if i > 0: boolean(ob, sockets_bm(p), 'DIFFERENCE')
+        for cu in getattr(p, 'cuts', []): boolean(ob, cu.bm, 'DIFFERENCE')
         clean(ob)
         dims = [round(v, 1) for v in ob.dimensions]
         bm = bmesh.new(); bm.from_mesh(ob.data)
